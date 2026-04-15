@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8ef6642bf31aacd4a81d28d5e3028c0e, type: 3}
+  m_Name: toaster
+  m_EditorClassIdentifier: Assembly-CSharp::FurnitureData
+  furnitureName: Pemanggang Roti
+  icon: {fileID: 0}
+  prefab3D: {fileID: 1006771325783866136, guid: da1fac09fe1a8cc4199cd494f04fea15, type: 3}
+  fixedPosition: {x: 3155.6523, y: 114.4, z: 729.3}
+  fixedRotation: {x: -0, y: -0, z: -0}
+  fixedScale: {x: 15, y: 15, z: 15}
+  wattConsumption: 300
+  description: 'Furnitur: toaster'

@@ -25,11 +25,23 @@ public class OrbitCamera : MonoBehaviour
 
     [Header("Pan (Geser)")]
     public float panSpeed = 0.3f;
+    public float wasdSpeed = 500f;              // Kecepatan gerak WASD
+
+    // ── Free Mode ──
+    [HideInInspector]
+    public bool freeMode = false;             // WASD hanya aktif saat free mode
 
     // ── Internal ──
     private float yaw;       // rotasi horizontal
     private float pitch;     // rotasi vertikal
     private Vector3 panOffset;
+
+    // ── Smooth Transition ──
+    private bool isTransitioning = false;
+    private Vector3 transitionTargetPos;
+    private float transitionDuration;
+    private float transitionElapsed;
+    private Vector3 transitionStartOffset;
 
     void Start()
     {
@@ -51,9 +63,21 @@ public class OrbitCamera : MonoBehaviour
     {
         if (target == null) return;
 
+        // Handle smooth transition ke ruangan
+        if (isTransitioning)
+        {
+            HandleTransition();
+            return;
+        }
+
         HandleRotation();
         HandleZoom();
         HandlePan();
+
+        // WASD hanya aktif saat free mode
+        if (freeMode)
+            HandleWASD();
+
         ApplyTransform();
     }
 
@@ -89,6 +113,37 @@ public class OrbitCamera : MonoBehaviour
         }
     }
 
+    void HandleWASD()
+    {
+        // Gerak kamera pakai WASD
+        float h = 0f, v = 0f;
+
+        if (Input.GetKey(KeyCode.W)) v =  1f;
+        if (Input.GetKey(KeyCode.S)) v = -1f;
+        if (Input.GetKey(KeyCode.A)) h = -1f;
+        if (Input.GetKey(KeyCode.D)) h =  1f;
+
+        if (Mathf.Abs(h) > 0.01f || Mathf.Abs(v) > 0.01f)
+        {
+            // Gerak berdasarkan arah kamera (horizontal plane)
+            Vector3 forward = transform.forward;
+            forward.y = 0;
+            forward.Normalize();
+
+            Vector3 right = transform.right;
+            right.y = 0;
+            right.Normalize();
+
+            float speed = wasdSpeed * Time.deltaTime;
+
+            // Shift untuk gerak lebih cepat
+            if (Input.GetKey(KeyCode.LeftShift))
+                speed *= 2.5f;
+
+            panOffset += (right * h + forward * v) * speed;
+        }
+    }
+
     void ApplyTransform()
     {
         Quaternion rotation = Quaternion.Euler(pitch, yaw, 0);
@@ -97,5 +152,48 @@ public class OrbitCamera : MonoBehaviour
 
         transform.rotation = rotation;
         transform.position = position;
+    }
+
+    // ── Public: Smooth transition ke posisi baru ──
+
+    /// <summary>
+    /// Pindahkan kamera fokus ke posisi tertentu dengan smooth
+    /// </summary>
+    public void FocusOnPosition(Vector3 worldPosition, float duration = 1.2f)
+    {
+        // Hitung offset yang dibutuhkan
+        transitionStartOffset = panOffset;
+        transitionTargetPos = worldPosition - target.position - targetOffset;
+        transitionDuration = duration;
+        transitionElapsed = 0f;
+        isTransitioning = true;
+    }
+
+    /// <summary>
+    /// Reset kamera ke posisi awal (tengah rumah)
+    /// </summary>
+    public void ResetToOrigin(float duration = 1.2f)
+    {
+        FocusOnPosition(target.position + targetOffset, duration);
+    }
+
+    void HandleTransition()
+    {
+        transitionElapsed += Time.deltaTime;
+        float t = transitionElapsed / transitionDuration;
+
+        // Smooth easing
+        t = Mathf.Clamp01(t);
+        t = t * t * (3f - 2f * t);
+
+        panOffset = Vector3.Lerp(transitionStartOffset, transitionTargetPos, t);
+
+        ApplyTransform();
+
+        if (transitionElapsed >= transitionDuration)
+        {
+            panOffset = transitionTargetPos;
+            isTransitioning = false;
+        }
     }
 }
