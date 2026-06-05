@@ -4,9 +4,8 @@ using UnityEngine.UI;
 using TMPro;
 
 /// <summary>
-/// Mengatur tombol navigasi ruangan dan free mode.
-/// Buat tombol-tombol di bawah katalog untuk fokus ke ruangan tertentu.
-/// Buat tombol Free Mode di atas untuk toggle WASD.
+/// Mengatur tombol navigasi ruangan.
+/// Saat tombol ruangan diklik, kamera fokus ke ruangan tersebut.
 /// </summary>
 public class RoomFocusManager : MonoBehaviour
 {
@@ -34,25 +33,25 @@ public class RoomFocusManager : MonoBehaviour
     private bool isFreeMode = false;
     private int currentRoomIndex = -1; // -1 = overview
 
-    void Start()
+    // ── Lifecycle ──────────────────────────────────────────────────────────
+
+    private void Start()
     {
         orbitCamera = Camera.main.GetComponent<OrbitCamera>();
 
-        // Setup Free Mode button
         if (freeModeButton != null)
             freeModeButton.onClick.AddListener(ToggleFreeMode);
 
-        // Setup Reset View button
         if (resetViewButton != null)
             resetViewButton.onClick.AddListener(ResetView);
 
-        // Generate tombol ruangan
         GenerateRoomButtons();
-
         UpdateFreeModeUI();
     }
 
-    void GenerateRoomButtons()
+    // ── Button Generation ──────────────────────────────────────────────────
+
+    private void GenerateRoomButtons()
     {
         if (roomButtonContainer == null || roomButtonPrefab == null) return;
 
@@ -60,21 +59,20 @@ public class RoomFocusManager : MonoBehaviour
         {
             int index = i; // Capture for closure
             GameObject btnObj = Instantiate(roomButtonPrefab, roomButtonContainer);
-            
-            // Set text
+
             var text = btnObj.GetComponentInChildren<TextMeshProUGUI>();
             if (text != null)
                 text.text = rooms[i].roomName;
 
-            // Set click listener
             var button = btnObj.GetComponent<Button>();
             if (button != null)
-            {
                 button.onClick.AddListener(() => FocusRoom(index));
-            }
         }
     }
 
+    // ── Room Navigation ────────────────────────────────────────────────────
+
+    /// <summary>Fokuskan kamera ke ruangan yang dipilih.</summary>
     public void FocusRoom(int index)
     {
         if (index < 0 || index >= rooms.Count) return;
@@ -87,6 +85,7 @@ public class RoomFocusManager : MonoBehaviour
         Debug.Log($"[Room] Fokus ke: {rooms[index].roomName}");
     }
 
+    /// <summary>Reset kamera ke tampilan overview.</summary>
     public void ResetView()
     {
         if (orbitCamera == null) return;
@@ -96,6 +95,8 @@ public class RoomFocusManager : MonoBehaviour
 
         Debug.Log("[Room] Reset ke tampilan overview");
     }
+
+    // ── Free Mode ──────────────────────────────────────────────────────────
 
     public void ToggleFreeMode()
     {
@@ -108,14 +109,11 @@ public class RoomFocusManager : MonoBehaviour
         Debug.Log($"[Room] Free Mode: {(isFreeMode ? "AKTIF" : "NONAKTIF")}");
     }
 
-    void UpdateFreeModeUI()
+    private void UpdateFreeModeUI()
     {
         if (freeModeText != null)
-        {
-            freeModeText.text = isFreeMode ? "🔓 Free Mode: ON" : "🔒 Free Mode: OFF";
-        }
+            freeModeText.text = isFreeMode ? "Free Mode: ON" : "Free Mode: OFF";
 
-        // Ubah warna tombol
         if (freeModeButton != null)
         {
             var colors = freeModeButton.colors;

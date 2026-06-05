@@ -26,6 +26,10 @@ public class OrbitCamera : MonoBehaviour
     [Header("Pan (Geser)")]
     public float panSpeed = 0.3f;
     public float wasdSpeed = 500f;              // Kecepatan gerak WASD
+    [SerializeField] KeyCode flyKey = KeyCode.Space;
+    [SerializeField] KeyCode downKey = KeyCode.LeftControl;
+    public float flyForce = 5f;
+    Vector3 velocity;
 
     // ── Free Mode ──
     [HideInInspector]
@@ -83,7 +87,7 @@ public class OrbitCamera : MonoBehaviour
 
     void HandleRotation()
     {
-        // Klik kanan + drag untuk orbit
+        // Klik kanan + drag untuk rotate di semua mode
         if (Input.GetMouseButton(1))
         {
             yaw   += Input.GetAxis("Mouse X") * rotationSpeed;
@@ -116,32 +120,31 @@ public class OrbitCamera : MonoBehaviour
     void HandleWASD()
     {
         // Gerak kamera pakai WASD
-        float h = 0f, v = 0f;
+        float h = 0f, v = 0f, upDown = 0f;
 
         if (Input.GetKey(KeyCode.W)) v =  1f;
         if (Input.GetKey(KeyCode.S)) v = -1f;
         if (Input.GetKey(KeyCode.A)) h = -1f;
         if (Input.GetKey(KeyCode.D)) h =  1f;
+        if (Input.GetKey(flyKey)) upDown = 1f;
+        if (Input.GetKey(downKey)) upDown = -1f;
 
-        if (Mathf.Abs(h) > 0.01f || Mathf.Abs(v) > 0.01f)
-        {
-            // Gerak berdasarkan arah kamera (horizontal plane)
-            Vector3 forward = transform.forward;
-            forward.y = 0;
-            forward.Normalize();
+        float speed = wasdSpeed * Time.deltaTime;
 
-            Vector3 right = transform.right;
-            right.y = 0;
-            right.Normalize();
+        // Shift untuk gerak lebih cepat
+        if (Input.GetKey(KeyCode.LeftShift))
+            speed *= 2.5f;
 
-            float speed = wasdSpeed * Time.deltaTime;
+        // Gerak berdasarkan arah kamera (horizontal plane)
+        Vector3 forward = transform.forward;
+        forward.y = 0;
+        forward.Normalize();
 
-            // Shift untuk gerak lebih cepat
-            if (Input.GetKey(KeyCode.LeftShift))
-                speed *= 2.5f;
+        Vector3 right = transform.right;
+        right.y = 0;
+        right.Normalize();
 
-            panOffset += (right * h + forward * v) * speed;
-        }
+        panOffset += (right * h + forward * v + Vector3.up * upDown) * speed;
     }
 
     void ApplyTransform()
@@ -175,6 +178,38 @@ public class OrbitCamera : MonoBehaviour
     public void ResetToOrigin(float duration = 1.2f)
     {
         FocusOnPosition(target.position + targetOffset, duration);
+    }
+
+    /// <summary>
+    /// Langsung posisikan kamera sesuai parameter orbit saat ini (pitch, yaw, distance, target)
+    /// tanpa menunggu LateUpdate. Batalkan transisi yang sedang berjalan.
+    /// Gunakan ini setelah restore orbit state dari luar agar kamera tidak tertinggal di posisi lama.
+    /// </summary>
+    public void SnapToCurrentOrbitState()
+    {
+        isTransitioning = false;
+        panOffset       = Vector3.zero;
+        if (target == null) return;
+
+        Quaternion rotation = Quaternion.Euler(pitch, yaw, 0);
+        Vector3 focusPoint  = target.position + targetOffset;
+        transform.rotation  = rotation;
+        transform.position  = focusPoint - rotation * Vector3.forward * distance;
+    }
+
+    /// <summary>Posisi kamera yang dihitung dari parameter orbit saat ini, tanpa menggerakkan kamera.</summary>
+    public Vector3 GetOrbitPosition()
+    {
+        if (target == null) return transform.position;
+        Quaternion rotation = Quaternion.Euler(pitch, yaw, 0);
+        Vector3 focusPoint  = target.position + targetOffset + panOffset;
+        return focusPoint - rotation * Vector3.forward * distance;
+    }
+
+    /// <summary>Rotasi kamera yang dihitung dari parameter orbit saat ini.</summary>
+    public Quaternion GetOrbitRotation()
+    {
+        return Quaternion.Euler(pitch, yaw, 0);
     }
 
     void HandleTransition()

@@ -5,7 +5,7 @@ using TMPro;
 
 /// <summary>
 /// Catalog panel yang menampilkan semua furnitur yang tersedia.
-/// Attach ke GameObject Canvas → Panel Catalog.
+/// Attach ke GameObject Canvas → CatalogPanel.
 /// </summary>
 public class FurnitureCatalogUI : MonoBehaviour
 {
@@ -30,7 +30,8 @@ public class FurnitureCatalogUI : MonoBehaviour
     public float maxSystemWatt = 2000f;
 
     // ── Lifecycle ──────────────────────────────────────────────────────────
-    void Start()
+
+    private void Start()
     {
         BuildCatalog();
 
@@ -45,7 +46,7 @@ public class FurnitureCatalogUI : MonoBehaviour
 
     // ── Catalog Builder ────────────────────────────────────────────────────
 
-    void BuildCatalog()
+    private void BuildCatalog()
     {
         if (cardPrefab == null || contentParent == null)
         {
@@ -53,11 +54,9 @@ public class FurnitureCatalogUI : MonoBehaviour
             return;
         }
 
-        // Bersihkan catalog lama
         foreach (Transform child in contentParent)
             Destroy(child.gameObject);
 
-        // Buat satu kartu per furnitur
         foreach (var data in furnitureList)
         {
             if (data == null) continue;
@@ -74,12 +73,12 @@ public class FurnitureCatalogUI : MonoBehaviour
 
     // ── Power Display ──────────────────────────────────────────────────────
 
-    void OnPowerChanged(float totalWatt)
+    private void OnPowerChanged(float totalWatt)
     {
         UpdatePowerDisplay(totalWatt);
     }
 
-    void UpdatePowerDisplay(float totalWatt)
+    private void UpdatePowerDisplay(float totalWatt)
     {
         if (totalWattText != null)
             totalWattText.text = $"{totalWatt} W";
@@ -88,25 +87,20 @@ public class FurnitureCatalogUI : MonoBehaviour
         {
             powerBar.value = Mathf.Clamp01(totalWatt / maxSystemWatt);
 
-            // Ubah warna bar: hijau → kuning → merah
             var fill = powerBar.fillRect.GetComponent<Image>();
             if (fill != null)
             {
                 float ratio = totalWatt / maxSystemWatt;
                 if (ratio < 0.6f)
-                    fill.color = new Color(0.15f, 0.75f, 0.3f);        // Hijau
+                    fill.color = new Color(0.15f, 0.75f, 0.3f);
                 else if (ratio < 0.85f)
-                    fill.color = new Color(1f, 0.75f, 0f);              // Kuning
+                    fill.color = new Color(1f, 0.75f, 0f);
                 else
-                    fill.color = new Color(0.9f, 0.15f, 0.1f);         // Merah
+                    fill.color = new Color(0.9f, 0.15f, 0.1f);
             }
         }
 
-        // Peringatan overload
         if (totalWatt > maxSystemWatt)
-        {
-            Debug.Log("[FurnitureCatalogUI] ⚡ OVERLOAD! Daya melebihi kapasitas.");
-            // TODO: panggil OverloadEffect
-        }
+            Debug.Log("[FurnitureCatalogUI] OVERLOAD! Daya melebihi kapasitas.");
     }
 }

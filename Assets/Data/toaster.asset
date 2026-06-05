@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: toaster
   m_EditorClassIdentifier: Assembly-CSharp::FurnitureData
   furnitureName: Pemanggang Roti
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 6c859e94446654942a6f5f0755cea6e6, type: 3}
   prefab3D: {fileID: 1006771325783866136, guid: da1fac09fe1a8cc4199cd494f04fea15, type: 3}
   fixedPosition: {x: 3155.6523, y: 114.4, z: 729.3}
   fixedRotation: {x: -0, y: -0, z: -0}

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: kitchenBlender
   m_EditorClassIdentifier: Assembly-CSharp::FurnitureData
   furnitureName: Blender
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: abf1c22444851164da7b99fe6d93a9c3, type: 3}
   prefab3D: {fileID: 904513926610170407, guid: 9b187a58120bbd545a70f23b865e3004, type: 3}
   fixedPosition: {x: 3140.1, y: 113.6, z: 954.7}
   fixedRotation: {x: -0, y: -0, z: -0}

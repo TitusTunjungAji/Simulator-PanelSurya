@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: kompor
   m_EditorClassIdentifier: Assembly-CSharp::FurnitureData
   furnitureName: Kompor
-  icon: {fileID: 0}
-  prefab3D: {fileID: 4129942569635866286, guid: 0ba245d7afbb05e4eb9cca9d6a1001fb, type: 3}
+  icon: {fileID: 21300000, guid: b4af74e1deee5da4c96a69ff4c258f8f, type: 3}
+  prefab3D: {fileID: 6800750546664240628, guid: 059526ef58a38464fa8a3521f7a12407, type: 3}
   fixedPosition: {x: 3124, y: 50.6, z: 901}
   fixedRotation: {x: -0, y: 90, z: 0}
   fixedScale: {x: 15, y: 15, z: 15}

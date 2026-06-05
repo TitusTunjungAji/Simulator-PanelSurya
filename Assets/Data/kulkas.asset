@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: kulkas
   m_EditorClassIdentifier: Assembly-CSharp::FurnitureData
   furnitureName: Kulkas
-  icon: {fileID: 0}
-  prefab3D: {fileID: 919132149155446097, guid: e329a029623158b46816648bc2ea5eaa, type: 3}
+  icon: {fileID: 21300000, guid: 41ae5151617174045b5893fbaa60c26e, type: 3}
+  prefab3D: {fileID: 7121767130666142482, guid: bb8d466bd06041b44978084a2edc809b, type: 3}
   fixedPosition: {x: 3151.3, y: 47, z: 1092.2}
   fixedRotation: {x: 0, y: 90, z: 0}
   fixedScale: {x: 15, y: 15, z: 15}

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: washer
   m_EditorClassIdentifier: Assembly-CSharp::FurnitureData
   furnitureName: Mesin Cuci
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 2de85fe92651d744ab380abbe67324b1, type: 3}
   prefab3D: {fileID: 6803162557702285440, guid: a03415ba23708324d8dfd6a27de8bc92, type: 3}
   fixedPosition: {x: 2404, y: 27, z: 390}
   fixedRotation: {x: -0, y: 180, z: 0}

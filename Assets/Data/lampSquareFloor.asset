@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: lampSquareFloor
   m_EditorClassIdentifier: Assembly-CSharp::FurnitureData
   furnitureName: Lampu Tamu
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 186252e5a5cc3b040aa9e8dfef8653bd, type: 3}
   prefab3D: {fileID: 7300230120416282875, guid: cdc3235d5cb2bae4ca71272fd3444064, type: 3}
   fixedPosition: {x: 2307.3, y: 30.4, z: 1062.8}
   fixedRotation: {x: -0, y: -0, z: -0}

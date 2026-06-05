@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: kitchenCoffeeMachine
   m_EditorClassIdentifier: Assembly-CSharp::FurnitureData
   furnitureName: Mesin Kopi
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 6779614d0fde1794b85ef0766da6dff9, type: 3}
   prefab3D: {fileID: 3526637829812994033, guid: 5d31857f83051a141a79d8edd334cc13, type: 3}
   fixedPosition: {x: 3140.1, y: 113.6, z: 1013.3}
   fixedRotation: {x: -0, y: 90, z: 0}

@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: Microwave
   m_EditorClassIdentifier: Assembly-CSharp::FurnitureData
   furnitureName: Microwave
-  icon: {fileID: 0}
-  prefab3D: {fileID: 3523156364105921051, guid: 53ec56bc0c9ad8244b3b7389c872ba1e, type: 3}
+  icon: {fileID: 21300000, guid: 4d4d751c32c0fc44f84f1876683716d2, type: 3}
+  prefab3D: {fileID: 962557269245756096, guid: c7265d8eb16ffbb499ca22c8dd615354, type: 3}
   fixedPosition: {x: 3144.3, y: 114.2, z: 946.5}
   fixedRotation: {x: -0, y: 90, z: 0}
   fixedScale: {x: 15, y: 15, z: 15}

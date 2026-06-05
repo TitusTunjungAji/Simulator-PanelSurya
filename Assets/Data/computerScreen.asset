@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: computerScreen
   m_EditorClassIdentifier: Assembly-CSharp::FurnitureData
   furnitureName: Komputer
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 89bc38aa0dc2b0244b411053ed080cdf, type: 3}
   prefab3D: {fileID: 3228866607168532917, guid: 2c1ddf7e7d36bad498ee621df1f8c6ac, type: 3}
   fixedPosition: {x: 2774.8, y: 307.5, z: 323.2}
   fixedRotation: {x: -0, y: 180, z: 0}

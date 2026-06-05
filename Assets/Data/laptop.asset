@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: laptop
   m_EditorClassIdentifier: Assembly-CSharp::FurnitureData
   furnitureName: laptop
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 147ec5be7c51a8640b145babda405c62, type: 3}
   prefab3D: {fileID: 7811205660406326930, guid: 75b2afda840e35447abd59d89d2d70f1, type: 3}
   fixedPosition: {x: 2804.7, y: 307.3, z: 350.9}
   fixedRotation: {x: -0, y: 150, z: 0}

@@ -11,13 +11,28 @@ public class FurnitureManager : MonoBehaviour
     public static FurnitureManager Instance { get; private set; }
 
     // ── Events ─────────────────────────────────────────────────────────────
-    public UnityEvent<float> OnPowerChanged;   // dipanggil setiap total watt berubah
+    /// <summary>Dipanggil setiap total watt berubah. Parameter: total watt.</summary>
+    public UnityEvent<float> OnPowerChanged;
+
+    /// <summary>Dipanggil setiap jumlah furnitur berubah. Parameter: jumlah furnitur.</summary>
+    public UnityEvent<int> OnFurnitureCountChanged;
+
+    // ── Inspector ──────────────────────────────────────────────────────────
+    [Header("Electricity Icon")]
+    [Tooltip("Sprite ikon listrik yang ditampilkan di atas furnitur saat nyala.")]
+    [SerializeField] private Sprite electricityIconSprite;
 
     // ── State ──────────────────────────────────────────────────────────────
     // Key: FurnitureData, Value: GameObject instance yang sudah di-spawn
     private Dictionary<FurnitureData, GameObject> placedFurniture = new();
 
     public float TotalWattConsumed { get; private set; } = 0f;
+
+    /// <summary>Jumlah furnitur yang saat ini terpasang di rumah.</summary>
+    public int PlacedCount => placedFurniture.Count;
+
+    /// <summary>Daftar FurnitureData yang saat ini terpasang di rumah.</summary>
+    public IReadOnlyCollection<FurnitureData> GetPlacedFurnitureData() => placedFurniture.Keys;
 
     // ── Lifecycle ──────────────────────────────────────────────────────────
     void Awake()
@@ -61,9 +76,15 @@ public class FurnitureManager : MonoBehaviour
 
         placedFurniture[data] = instance;
 
+        // Tambahkan komponen visual powered jika belum ada di prefab
+        FurniturePowered fp = instance.GetComponent<FurniturePowered>();
+        if (fp == null) fp = instance.AddComponent<FurniturePowered>();
+        fp.Initialize(electricityIconSprite);
+
         // Hitung ulang total daya
         TotalWattConsumed += data.wattConsumption;
         OnPowerChanged?.Invoke(TotalWattConsumed);
+        OnFurnitureCountChanged?.Invoke(placedFurniture.Count);
 
         // Animasi kemunculan
         PlayPlaceAnimation(instance);
@@ -90,6 +111,7 @@ public class FurnitureManager : MonoBehaviour
         if (TotalWattConsumed < 0) TotalWattConsumed = 0;
 
         OnPowerChanged?.Invoke(TotalWattConsumed);
+        OnFurnitureCountChanged?.Invoke(placedFurniture.Count);
 
         Debug.Log($"[FurnitureManager] {data.furnitureName} dihapus. Total: {TotalWattConsumed}W");
     }

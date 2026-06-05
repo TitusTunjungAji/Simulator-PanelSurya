@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: TV
   m_EditorClassIdentifier: Assembly-CSharp::FurnitureData
   furnitureName: TV
-  icon: {fileID: 0}
-  prefab3D: {fileID: 919132149155446097, guid: 533bad917d0c9a843aa46428cb5ee946, type: 3}
+  icon: {fileID: 21300000, guid: d91543248592de748b10ad4d9b173917, type: 3}
+  prefab3D: {fileID: 8642458437864683380, guid: b2f7bcceaf250ea4293ddeb02d13a715, type: 3}
   fixedPosition: {x: 2557.2, y: 92, z: 715}
   fixedRotation: {x: 0, y: 180, z: 0}
   fixedScale: {x: 20, y: 20, z: 20}
