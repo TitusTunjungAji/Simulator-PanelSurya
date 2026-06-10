@@ -130,7 +130,8 @@ public class ObjectiveWarningUI : MonoBehaviour
 
     private void OnProceedClicked()
     {
+        Action callback = _onProceed;
         Hide();
-        _onProceed?.Invoke();
+        callback?.Invoke();
     }
 }

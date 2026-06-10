@@ -49,12 +49,17 @@ public class SolarPanelInstaller : MonoBehaviour
     public GameObject catalogPanel;             // Panel perabotan (disembunyikan saat mode atap)
     public GameObject roomButtonContainer;      // Tombol ruangan (disembunyikan saat mode atap)
     public GameObject roofUI;                   // Panel UI khusus mode atap (info panel surya)
+
+    [Tooltip("Panel UI Left SP yang berisi catalog jenis panel surya (ditampilkan saat mode atap)")]
+    public UIPanelSlider solarPanelCatalogSlider;   // UIPanelSlider pada UI Left SP
     public TextMeshProUGUI panelCountText;      // "Panel: 3/12"
     public TextMeshProUGUI totalWattText;       // "Daya: 1200 W"
 
     [Header("UI Right – Ringkasan")]
     public TextMeshProUGUI totalPowerText;      // Total Power di UI kanan (real-time, W)
     public TextMeshProUGUI totalEnergyText;     // Total Energy di UI kanan (kumulatif, kWh)
+    public TextMeshProUGUI bebanElektronikText; // Beban Elektronik (jumlah watt semua elektronik, konstan)
+    public TextMeshProUGUI statusArusBateraiText; // Status Arus Baterai (tenaga surya - beban elektronik)
 
     [Header("Panel Info Card")]
     [Tooltip("Prefab card info panel surya. Harus memiliki child: InfoText (TMP), DeleteButton (Button), CloseButton (Button).")]
@@ -107,6 +112,12 @@ public class SolarPanelInstaller : MonoBehaviour
     private float savedOrbitYaw;
     private Vector3 savedOrbitOffset;
 
+    // ── Active Panel Type ──
+    private SolarPanelData activePanelData;
+
+    /// <summary>Nama jenis panel yang sedang aktif.</summary>
+    public string ActivePanelTypeName => activePanelData != null ? activePanelData.panelName : "Default";
+
     // ── Public State Properties ──
     public bool      IsRoofMode         => isRoofMode;
     public Vector3   SavedCameraPos     => savedCameraPos;
@@ -139,6 +150,10 @@ public class SolarPanelInstaller : MonoBehaviour
             totalPowerText = FindTMPByPath("Canvas/UI Right/BG Right 2/Total Power");
         if (totalEnergyText == null)
             totalEnergyText = FindTMPByPath("Canvas/UI Right/BG Right 2/Total Energy");
+        if (bebanElektronikText == null)
+            bebanElektronikText = FindTMPByPath("Canvas/UI Right/BG Right 2/Beban TExt");
+        if (statusArusBateraiText == null)
+            statusArusBateraiText = FindTMPByPath("Canvas/UI Right/BG Right 2/pengeluaran textt (1)");
 
         if (toggleButton != null)
             toggleButton.onClick.AddListener(ToggleMode);
@@ -305,12 +320,22 @@ public class SolarPanelInstaller : MonoBehaviour
     {
         float sumPower = 0f;
 
-        foreach (var panel in placedPanels)
+        // Gunakan BatteryManager.CurrentSolarPower sebagai sumber utama
+        // karena _registeredPanels di BatteryManager selalu up-to-date via auto-discover di Start().
+        // Fallback ke placedPanels hanya jika BatteryManager tidak tersedia.
+        if (BatteryManager.Instance != null)
         {
-            if (panel == null) continue;
-            SolarPanel sp = panel.GetComponent<SolarPanel>();
-            if (sp == null) continue;
-            sumPower += sp.CurrentPower;
+            sumPower = BatteryManager.Instance.CurrentSolarPower;
+        }
+        else
+        {
+            foreach (var panel in placedPanels)
+            {
+                if (panel == null) continue;
+                SolarPanel sp = panel.GetComponent<SolarPanel>();
+                if (sp == null) continue;
+                sumPower += sp.CurrentPower;
+            }
         }
 
         if (totalPowerText != null)
@@ -323,6 +348,17 @@ public class SolarPanelInstaller : MonoBehaviour
             float pool = BatteryManager.Instance != null ? BatteryManager.Instance.EnergyPool : 0f;
             totalEnergyText.text = $"{pool:F3} kWh";
         }
+
+        // Beban Elektronik: jumlah watt total semua elektronik (nilai konstan)
+        float bebanElektronik = FurnitureManager.Instance != null ? FurnitureManager.Instance.TotalWattConsumed : 0f;
+        if (bebanElektronikText != null)
+            bebanElektronikText.text = $"{bebanElektronik:F1} W";
+
+        // Status Arus Baterai: tenaga surya (AC output) - beban elektronik
+        float acOutput = BatteryManager.Instance != null ? BatteryManager.Instance.CurrentACOutput : 0f;
+        float statusArus = acOutput - bebanElektronik;
+        if (statusArusBateraiText != null)
+            statusArusBateraiText.text = $"{statusArus:F1} W";
     }
 
     // ── Mode Toggle ───────────────────────────────────────────────────────
@@ -383,8 +419,9 @@ public class SolarPanelInstaller : MonoBehaviour
         SetRoofVisible(false);
 
         // Restore UI yang di-hide saat masuk roof mode
-        if (catalogPanel        != null) catalogPanel.SetActive(true);
-        if (roomButtonContainer != null) roomButtonContainer.SetActive(true);
+        if (catalogPanel            != null) catalogPanel.SetActive(true);
+        if (roomButtonContainer     != null) roomButtonContainer.SetActive(true);
+        if (solarPanelCatalogSlider != null) solarPanelCatalogSlider.gameObject.SetActive(false);
 
         if (orbitCamera != null)
         {
@@ -406,6 +443,93 @@ public class SolarPanelInstaller : MonoBehaviour
         }
 
         RefreshToggleButtonLabel();
+    }
+
+    /// <summary>
+    /// Ganti jenis panel surya aktif. Mengupdate prefab, spesifikasi,
+    /// dan mengganti semua panel yang sudah terpasang ke tipe baru.
+    /// </summary>
+    public void SetActivePanelType(SolarPanelData newPanelData)
+    {
+        if (newPanelData == null) return;
+
+        activePanelData = newPanelData;
+
+        // Update prefab dan spesifikasi installer
+        if (newPanelData.prefab3D != null)
+            solarPanelPrefab = newPanelData.prefab3D;
+
+        panelWattOutput  = newPanelData.wattOutput;
+        panelEfficiency  = newPanelData.efficiency;
+        panelArea        = newPanelData.panelArea;
+        peakIrradiance   = newPanelData.peakIrradiance;
+
+        // Rebuild ghost panel dengan prefab baru
+        if (ghostPanel != null) Destroy(ghostPanel);
+        CreateGhostPanel();
+
+        // Ganti semua panel yang sudah terpasang ke tipe baru
+        ReplaceAllPlacedPanels();
+
+        UpdateUI();
+        Debug.Log($"[SolarPanelInstaller] Tipe panel aktif: {newPanelData.panelName} ({newPanelData.wattOutput}W, {newPanelData.efficiency * 100f:F0}%)");
+    }
+
+    /// <summary>
+    /// Ganti semua panel terpasang dengan prefab tipe baru.
+    /// Posisi, rotasi, dan skala dipertahankan.
+    /// </summary>
+    private void ReplaceAllPlacedPanels()
+    {
+        if (solarPanelPrefab == null || placedPanels.Count == 0) return;
+
+        for (int i = 0; i < placedPanels.Count; i++)
+        {
+            GameObject oldPanel = placedPanels[i];
+            if (oldPanel == null) continue;
+
+            Vector3 pos = oldPanel.transform.position;
+            Quaternion rot = oldPanel.transform.rotation;
+            Vector3 scale = oldPanel.transform.localScale;
+            string panelName = oldPanel.name;
+
+            // Unregister panel lama dari BatteryManager
+            SolarPanel oldSP = oldPanel.GetComponent<SolarPanel>();
+            if (oldSP != null && BatteryManager.Instance != null)
+                BatteryManager.Instance.UnregisterPanel(oldSP);
+
+            // Hapus card UI lama
+            RemovePanelCard(oldPanel);
+            Destroy(oldPanel);
+
+            // Buat panel baru
+            GameObject newPanel = Instantiate(solarPanelPrefab, pos, rot);
+            newPanel.transform.localScale = scale;
+            newPanel.name = panelName;
+
+            SolarPanel newSP = newPanel.AddComponent<SolarPanel>();
+            ConfigureSolarPanel(newSP);
+
+            if (BatteryManager.Instance != null)
+                BatteryManager.Instance.RegisterPanel(newSP);
+
+            placedPanels[i] = newPanel;
+
+            // Perbarui installed panel info
+            int panelIndex = 0;
+            for (int j = 0; j < _installedPanelInfos.Count; j++)
+            {
+                if (_installedPanelInfos[j].solarPanel == oldSP)
+                {
+                    panelIndex = _installedPanelInfos[j].panelIndex;
+                    _installedPanelInfos[j] = new InstalledPanelInfo { panelIndex = panelIndex, solarPanel = newSP };
+                    break;
+                }
+            }
+
+            // Buat card UI baru
+            CreatePanelCard(panelIndex, newPanel, newSP);
+        }
     }
 
     /// <summary>
@@ -526,6 +650,10 @@ public class SolarPanelInstaller : MonoBehaviour
         // Tampilkan ghost panel
         if (ghostPanel != null) ghostPanel.SetActive(true);
 
+        // ── Fase 4: Slide-in catalog panel surya ──
+        if (solarPanelCatalogSlider != null)
+            solarPanelCatalogSlider.SlideIn();
+
         isTransitioning = false;
         Debug.Log("[SolarPanel] Mode Atap AKTIF");
     }
@@ -637,6 +765,10 @@ public class SolarPanelInstaller : MonoBehaviour
         if (roofUI != null) roofUI.SetActive(true);
         if (ghostPanel != null) ghostPanel.SetActive(false);
 
+        // Slide-in catalog panel surya setelah atap muncul
+        if (solarPanelCatalogSlider != null)
+            solarPanelCatalogSlider.SlideIn();
+
         isTransitioning = false;
         Debug.Log("[SolarPanel] Mode Atap VIEW-ONLY (simulasi berjalan)");
     }
@@ -708,12 +840,14 @@ public class SolarPanelInstaller : MonoBehaviour
             // Toggle UI
             if (catalogPanel != null) catalogPanel.SetActive(true);
             if (roomButtonContainer != null) roomButtonContainer.SetActive(true);
+            if (solarPanelCatalogSlider != null) solarPanelCatalogSlider.gameObject.SetActive(false);
         }
         else
         {
             // Battery mode masih aktif — reinit yaw/pitch dan kembalikan teks tombol
             BatteryInstaller.Instance.ReinitCameraAngles();
             BatteryInstaller.Instance.ShowBackButtonText();
+            if (solarPanelCatalogSlider != null) solarPanelCatalogSlider.gameObject.SetActive(false);
         }
         if (toggleButtonText != null) toggleButtonText.text = "Instal Panel Surya";
 
@@ -1288,14 +1422,29 @@ public class SolarPanelInstaller : MonoBehaviour
     /// Cari TextMeshProUGUI di scene berdasarkan path GameObject (separator '/').
     /// Digunakan sebagai fallback jika referensi belum di-assign di Inspector.
     /// </summary>
+    /// <summary>
+    /// Cari TextMeshProUGUI berdasarkan path relatif dari Canvas.
+    /// Menggunakan Transform.Find yang bisa menemukan child inactive.
+    /// </summary>
     TextMeshProUGUI FindTMPByPath(string path)
     {
+        // Coba GameObject.Find dulu (hanya bekerja pada GO aktif)
         GameObject go = GameObject.Find(path);
-        if (go == null)
+        if (go != null)
+            return go.GetComponent<TextMeshProUGUI>();
+
+        // Fallback: cari via Transform.Find dari Canvas (bekerja pada GO inactive)
+        Canvas canvas = FindFirstObjectByType<Canvas>();
+        if (canvas != null)
         {
-            Debug.LogWarning($"[SolarPanelInstaller] GameObject tidak ditemukan: '{path}'");
-            return null;
+            // Hapus prefix "Canvas/" jika ada, karena Transform.Find mencari dari child
+            string relativePath = path.StartsWith("Canvas/") ? path.Substring("Canvas/".Length) : path;
+            Transform t = canvas.transform.Find(relativePath);
+            if (t != null)
+                return t.GetComponent<TextMeshProUGUI>();
         }
-        return go.GetComponent<TextMeshProUGUI>();
+
+        Debug.LogWarning($"[SolarPanelInstaller] GameObject tidak ditemukan: '{path}'");
+        return null;
     }
 }

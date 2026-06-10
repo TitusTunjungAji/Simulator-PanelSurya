@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 /// <summary>
 /// Data satu sesi simulasi yang disimpan ke history.
@@ -29,4 +30,18 @@ public class SimulationHistoryEntry
 
     /// <summary>True jika daya selalu tercukupi selama simulasi.</summary>
     public bool powerSufficient;
+
+    // ── Hourly Log Data ───────────────────────────────────────────────────
+
+    /// <summary>Jam awal simulasi (untuk header SYSTEM BOOT).</summary>
+    public int startHour;
+
+    /// <summary>Kapasitas baterai awal saat simulasi dimulai (Wh).</summary>
+    public float initialBatteryWh;
+
+    /// <summary>Kapasitas maksimum baterai (Wh).</summary>
+    public float maxBatteryWh;
+
+    /// <summary>Snapshot data per jam selama simulasi berjalan.</summary>
+    public List<HourlySnapshot> hourlySnapshots = new();
 }

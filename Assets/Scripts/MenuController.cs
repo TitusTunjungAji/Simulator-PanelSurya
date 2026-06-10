@@ -5,6 +5,7 @@ using UnityEngine.UI;
 /// <summary>
 /// Mengontrol tombol-tombol di scene Menu dan navigasi antar tampilan.
 /// Mengelola peralihan antara menu utama dan panel history.
+/// Semua referensi UI di-wire otomatis via AutoWire() — tidak bergantung pada Inspector.
 /// </summary>
 public class MenuController : MonoBehaviour
 {
@@ -23,9 +24,15 @@ public class MenuController : MonoBehaviour
     [Tooltip("Tombol kembali di dalam history panel.")]
     [SerializeField] private Button backFromHistoryButton;
 
+    // Tombol-tombol menu utama
+    private Button _btnBuat;
+    private Button _btnHistory;
+    private Button _btnKeluar;
+
     private void Start()
     {
         AutoWire();
+        WireButtons();
 
         // Pastikan menu utama tampil dan history tersembunyi
         SetMenuVisible(true);
@@ -67,6 +74,33 @@ public class MenuController : MonoBehaviour
             Transform backBtn = historyPanel.transform.Find("BackButton");
             if (backBtn != null) backFromHistoryButton = backBtn.GetComponent<Button>();
         }
+
+        // Auto-find tombol-tombol menu
+        Transform container = canvas.transform.Find("ButtonContainer");
+        if (container != null)
+        {
+            Transform buat = container.Find("Btn_Buat");
+            if (buat != null) _btnBuat = buat.GetComponent<Button>();
+
+            Transform history = container.Find("Btn_History");
+            if (history != null) _btnHistory = history.GetComponent<Button>();
+
+            Transform keluar = container.Find("Btn_Keluar");
+            if (keluar != null) _btnKeluar = keluar.GetComponent<Button>();
+        }
+    }
+
+    /// <summary>Hubungkan semua tombol menu via kode agar tidak bergantung pada Inspector.</summary>
+    private void WireButtons()
+    {
+        if (_btnBuat != null)
+            _btnBuat.onClick.AddListener(OnBuatClicked);
+
+        if (_btnHistory != null)
+            _btnHistory.onClick.AddListener(OnHistoryClicked);
+
+        if (_btnKeluar != null)
+            _btnKeluar.onClick.AddListener(OnKeluarClicked);
     }
 
     // ── Public Button Handlers ──────────────────────────────────────────────

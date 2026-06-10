@@ -12,7 +12,7 @@ using TMPro;
 public class SimulationResultsUI : MonoBehaviour
 {
     private const int MainMenuSceneIndex = 0;
-    private const float ResultsDelaySeconds = 5f;
+    private const float ResultsDelaySeconds = 1f;
 
     [Header("Panel")]
     [Tooltip("Root panel hasil simulasi — di-hide saat awal, muncul saat simulasi selesai.")]
@@ -30,6 +30,15 @@ public class SimulationResultsUI : MonoBehaviour
     [Header("Button")]
     [SerializeField] private Button exitButton;
 
+    [Tooltip("Tombol untuk melanjutkan simulasi tanpa kembali ke menu.")]
+    [SerializeField] private Button continueButton;
+
+    [Tooltip("Tombol untuk membuka log per jam.")]
+    [SerializeField] private Button viewLogButton;
+
+    [Tooltip("Referensi HourlyHistoryUI untuk membuka panel log per jam.")]
+    [SerializeField] private HourlyHistoryUI hourlyHistoryUI;
+
     // ── Lifecycle ──────────────────────────────────────────────────────────
 
     private void Start()
@@ -42,6 +51,12 @@ public class SimulationResultsUI : MonoBehaviour
 
         if (exitButton != null)
             exitButton.onClick.AddListener(ExitToMenu);
+
+        if (continueButton != null)
+            continueButton.onClick.AddListener(OnContinueClicked);
+
+        if (viewLogButton != null)
+            viewLogButton.onClick.AddListener(OnViewLogClicked);
     }
 
     private void OnDestroy()
@@ -118,12 +133,13 @@ public class SimulationResultsUI : MonoBehaviour
 
     // ── History ──────────────────────────────────────────────────────────────
 
-    /// <summary>Simpan hasil simulasi ke riwayat (PlayerPrefs).</summary>
+    /// <summary>Simpan hasil simulasi ke riwayat (PlayerPrefs), termasuk data log per jam.</summary>
     private void SaveToHistory()
     {
         var bm = BatteryManager.Instance;
         var fm = FurnitureManager.Instance;
         var sm = SimulationManager.Instance;
+        var hl = SimulationHourlyLogger.Instance;
 
         var entry = new SimulationHistoryEntry
         {
@@ -135,9 +151,31 @@ public class SimulationResultsUI : MonoBehaviour
             solarEnergyKwh    = bm != null ? bm.TotalSolarEnergyGenerated : 0f,
             energyConsumedKwh = bm != null ? bm.TotalEnergyConsumed : 0f,
             powerSufficient   = bm != null && bm.WasPowerAlwaysSufficient,
+            startHour         = hl != null ? hl.StartHour : 0,
+            initialBatteryWh  = hl != null ? hl.InitialBatteryWh : 0f,
+            maxBatteryWh      = hl != null ? hl.MaxBatteryWh : 0f,
+            hourlySnapshots   = hl != null ? new System.Collections.Generic.List<HourlySnapshot>(hl.Snapshots) : new(),
         };
 
         SimulationHistoryManager.Save(entry);
+    }
+
+    // ── Log Per Jam ───────────────────────────────────────────────────────
+
+    /// <summary>Buka panel hourly log.</summary>
+    private void OnViewLogClicked()
+    {
+        if (hourlyHistoryUI != null)
+            hourlyHistoryUI.Show();
+        else
+            Debug.LogWarning("[SimulationResultsUI] hourlyHistoryUI belum di-assign!");
+    }
+
+    /// <summary>Tutup panel hasil dan lanjutkan di scene simulasi. Data sudah tersimpan.</summary>
+    private void OnContinueClicked()
+    {
+        if (resultsPanel != null)
+            resultsPanel.SetActive(false);
     }
 
     // ── Navigation ─────────────────────────────────────────────────────────

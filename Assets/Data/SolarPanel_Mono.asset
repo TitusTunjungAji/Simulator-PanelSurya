@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 724b977aab431a14193d38d251b15869, type: 3}
+  m_Name: SolarPanel_Mono
+  m_EditorClassIdentifier: Assembly-CSharp::SolarPanelData
+  panelName: Monocrystalline
+  icon: {fileID: 0}
+  prefab3D: {fileID: 5730241769302446671, guid: 2fbea6f7ab740154b99b9cac14ffb36e, type: 3}
+  wattOutput: 400
+  efficiency: 0.2
+  panelArea: 1.6
+  peakIrradiance: 1000
+  description: Panel surya efisiensi tinggi (20%). Cocok untuk area terbatas karena
+    output daya besar per unit.

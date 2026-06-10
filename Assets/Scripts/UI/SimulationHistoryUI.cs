@@ -5,9 +5,10 @@ using TMPro;
 
 /// <summary>
 /// Menampilkan riwayat simulasi di scene Menu.
-/// Terdiri dari dua tampilan:
-/// 1. ListView  — daftar entry (tanggal + jam) dengan tombol Lihat dan Hapus.
+/// Terdiri dari tiga tampilan:
+/// 1. ListView   — daftar entry (tanggal + jam) dengan tombol Lihat dan Hapus.
 /// 2. DetailView — tampilan hasil simulasi (mirip SimulationResultPanel di scene Simulasi).
+/// 3. HourlyLog  — log terminal per jam dari data yang tersimpan.
 /// Attach ke HistoryView di Canvas.
 /// </summary>
 public class SimulationHistoryUI : MonoBehaviour
@@ -24,14 +25,28 @@ public class SimulationHistoryUI : MonoBehaviour
     private static readonly Color BtnLihatColor = new Color(0.17f, 0.55f, 0.85f, 1f);
     private static readonly Color BtnHapusColor = new Color(0.75f, 0.22f, 0.22f, 1f);
     private static readonly Color BtnBackColor  = new Color(0.17f, 0.55f, 0.85f, 1f);
+    private static readonly Color BtnLogColor   = new Color(0.20f, 0.45f, 0.65f, 1f);
     private static readonly Color AccentGreen   = new Color(0.18f, 0.80f, 0.44f, 1f);
     private static readonly Color AccentRed     = new Color(0.90f, 0.25f, 0.25f, 1f);
     private static readonly Color TextWhite     = Color.white;
     private static readonly Color TextMuted     = new Color(0.55f, 0.58f, 0.65f, 1f);
     private static readonly Color LabelColor    = new Color(0.65f, 0.68f, 0.75f, 1f);
-    private static readonly Color ClearBtnBg    = new Color(0.20f, 0.12f, 0.12f, 1f);
 
-    // Detail overlay — dibuat sekali saat runtime
+    // Warna terminal hourly log
+    private static readonly Color TermBg        = new Color(0.08f, 0.08f, 0.12f, 1f);
+    private static readonly Color HeaderCyan    = new Color(0.2f, 0.9f, 0.9f, 1f);
+    private static readonly Color InitWhite     = new Color(0.85f, 0.85f, 0.85f, 1f);
+    private static readonly Color HourGreen     = new Color(0.4f, 1f, 0.4f, 1f);
+    private static readonly Color HourYellow    = new Color(1f, 0.9f, 0.3f, 1f);
+    private static readonly Color WarnYellow    = new Color(1f, 0.85f, 0.3f, 1f);
+    private static readonly Color WarnRed       = new Color(1f, 0.35f, 0.3f, 1f);
+    private static readonly Color LabelGreen    = new Color(0.4f, 0.85f, 0.4f, 1f);
+
+    private const int FontSizeNormal = 16;
+    private const int FontSizeHeader = 18;
+    private const int FontSizeSmall  = 14;
+
+    // Detail overlay
     private GameObject _detailOverlay;
     private TextMeshProUGUI _detailTitle;
     private TextMeshProUGUI _detailDuration;
@@ -41,6 +56,13 @@ public class SimulationHistoryUI : MonoBehaviour
     private TextMeshProUGUI _detailSolar;
     private TextMeshProUGUI _detailConsumed;
     private TextMeshProUGUI _detailStatus;
+
+    // Hourly log overlay
+    private GameObject _hourlyOverlay;
+    private Transform _hourlyContentParent;
+
+    // Data sementara untuk tombol log per jam
+    private SimulationHistoryEntry _currentDetailEntry;
 
     // ── Lifecycle ──────────────────────────────────────────────────────────
 
@@ -52,6 +74,7 @@ public class SimulationHistoryUI : MonoBehaviour
             clearButton.onClick.AddListener(OnClearClicked);
 
         BuildDetailOverlay();
+        BuildHourlyOverlay();
         Rebuild();
     }
 
@@ -63,16 +86,14 @@ public class SimulationHistoryUI : MonoBehaviour
 
     private void OnDisable()
     {
-        // Sembunyikan detail overlay saat HistoryView di-disable
-        if (_detailOverlay != null)
-            _detailOverlay.SetActive(false);
+        if (_detailOverlay != null) _detailOverlay.SetActive(false);
+        if (_hourlyOverlay != null) _hourlyOverlay.SetActive(false);
     }
 
     private void OnDestroy()
     {
-        // Bersihkan overlay karena di-parent ke Canvas root, bukan ke HistoryView
-        if (_detailOverlay != null)
-            Destroy(_detailOverlay);
+        if (_detailOverlay != null) Destroy(_detailOverlay);
+        if (_hourlyOverlay != null) Destroy(_hourlyOverlay);
     }
 
     private void AutoWire()
@@ -121,10 +142,9 @@ public class SimulationHistoryUI : MonoBehaviour
             CreateListItem(entries[i], i);
     }
 
-    /// <summary>Membuat satu baris item list: [dot] [tanggal/jam] [durasi] [Lihat] [Hapus].</summary>
+    /// <summary>Membuat satu baris item list.</summary>
     private void CreateListItem(SimulationHistoryEntry entry, int index)
     {
-        // ─── Row Root ──────────────────────────────────
         GameObject row = CreateUiElement("HistoryRow", contentParent);
         var rowRt = row.GetComponent<RectTransform>();
         rowRt.sizeDelta = new Vector2(0, 72);
@@ -145,7 +165,7 @@ public class SimulationHistoryUI : MonoBehaviour
         hlg.childForceExpandHeight = false;
         hlg.childAlignment = TextAnchor.MiddleLeft;
 
-        // ─── Status dot ────────────────────────────────
+        // Status dot
         GameObject dot = CreateUiElement("Dot", row.transform);
         var dotImg = dot.AddComponent<Image>();
         dotImg.color = entry.powerSufficient ? AccentGreen : AccentRed;
@@ -153,7 +173,7 @@ public class SimulationHistoryUI : MonoBehaviour
         dotLe.preferredWidth = 12;
         dotLe.preferredHeight = 12;
 
-        // ─── Date/Time text ────────────────────────────
+        // Date/Time text
         GameObject dateGo = CreateUiElement("DateText", row.transform);
         var dateTmp = dateGo.AddComponent<TextMeshProUGUI>();
         dateTmp.text = entry.dateTime;
@@ -166,7 +186,7 @@ public class SimulationHistoryUI : MonoBehaviour
         dateLe.flexibleWidth = 1;
         dateLe.preferredHeight = 52;
 
-        // ─── Duration hint ─────────────────────────────
+        // Duration hint
         string durText = FormatDuration(entry.durationHours);
         GameObject durGo = CreateUiElement("DurText", row.transform);
         var durTmp = durGo.AddComponent<TextMeshProUGUI>();
@@ -179,11 +199,8 @@ public class SimulationHistoryUI : MonoBehaviour
         durLe.preferredWidth = 160;
         durLe.preferredHeight = 52;
 
-        // ─── Btn Lihat ─────────────────────────────────
         int capturedIndex = index;
         CreateRowButton(row.transform, "Lihat", BtnLihatColor, 100, () => ShowDetail(capturedIndex));
-
-        // ─── Btn Hapus ─────────────────────────────────
         CreateRowButton(row.transform, "Hapus", BtnHapusColor, 100, () => DeleteEntry(capturedIndex));
     }
 
@@ -210,7 +227,6 @@ public class SimulationHistoryUI : MonoBehaviour
         btnLe.preferredWidth = width;
         btnLe.preferredHeight = 46;
 
-        // Label text
         GameObject lblGo = CreateUiElement("Label", btnGo.transform);
         var lblRt = lblGo.GetComponent<RectTransform>();
         lblRt.anchorMin = Vector2.zero;
@@ -227,16 +243,14 @@ public class SimulationHistoryUI : MonoBehaviour
         lblTmp.raycastTarget = false;
     }
 
-    // ── Detail Overlay (mirip SimulationResultPanel) ───────────────────────
+    // ── Detail Overlay ────────────────────────────────────────────────────
 
     /// <summary>Membuat overlay detail satu kali, disembunyikan sampai dipanggil.</summary>
     private void BuildDetailOverlay()
     {
-        // Cari Canvas root agar overlay fullscreen tanpa terpengaruh layout manapun
         Canvas canvas = GetComponentInParent<Canvas>();
         Transform canvasRoot = canvas != null ? canvas.transform : transform.root;
 
-        // ─── Overlay root — fullscreen, opaque, blocks all input ───────
         _detailOverlay = CreateUiElement("DetailOverlay", canvasRoot);
         var overlayRt = _detailOverlay.GetComponent<RectTransform>();
         overlayRt.anchorMin = Vector2.zero;
@@ -251,7 +265,7 @@ public class SimulationHistoryUI : MonoBehaviour
         overlayImg.color = OverlayBg;
         overlayImg.raycastTarget = true;
 
-        // ─── Card — centered, fixed width, auto height ────────────────
+        // Card
         GameObject card = CreateUiElement("Card", _detailOverlay.transform);
         var cardRt = card.GetComponent<RectTransform>();
         cardRt.anchorMin = new Vector2(0.5f, 0.5f);
@@ -272,19 +286,15 @@ public class SimulationHistoryUI : MonoBehaviour
         cardVlg.childForceExpandWidth = true;
         cardVlg.childForceExpandHeight = false;
 
-        // ContentSizeFitter agar card auto-resize tingginya
         var cardCsf = card.AddComponent<ContentSizeFitter>();
         cardCsf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
         cardCsf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-        // ─── Title ────────────────────────────────────────────────────
         _detailTitle = AddCardLabel(card.transform, "Hasil Simulasi", 28, TextWhite,
             FontStyles.Bold, TextAlignmentOptions.Center, 44);
 
-        // ─── Divider ──────────────────────────────────────────────────
         CreateDivider(card.transform);
 
-        // ─── Stat rows langsung di card (tanpa container terpisah) ────
         _detailDuration  = CreateStatRow(card.transform, "Durasi");
         _detailPanels    = CreateStatRow(card.transform, "Panel Surya");
         _detailBatteries = CreateStatRow(card.transform, "Baterai");
@@ -293,14 +303,354 @@ public class SimulationHistoryUI : MonoBehaviour
         _detailConsumed  = CreateStatRow(card.transform, "Energi Terpakai");
         _detailStatus    = CreateStatRow(card.transform, "Status Listrik");
 
-        // ─── Divider ──────────────────────────────────────────────────
         CreateDivider(card.transform);
 
-        // ─── BtnClose — di bawah semua stat rows ─────────────────────
-        CreateCloseButton(card.transform);
+        // Tombol "Lihat Log Per Jam"
+        CreateOverlayButton(card.transform, "Lihat Log Per Jam", BtnLogColor, OnViewHourlyLogClicked);
+
+        // Tombol "Kembali"
+        CreateOverlayButton(card.transform, "Kembali", BtnBackColor, HideDetail);
 
         _detailOverlay.SetActive(false);
     }
+
+    /// <summary>Membuat tombol standar di dalam overlay card.</summary>
+    private void CreateOverlayButton(Transform parent, string label, Color bgColor,
+        UnityEngine.Events.UnityAction onClick)
+    {
+        GameObject btnGo = CreateUiElement("Btn_" + label.Replace(" ", ""), parent);
+
+        var btnImg = btnGo.AddComponent<Image>();
+        btnImg.color = bgColor;
+
+        var btn = btnGo.AddComponent<Button>();
+        btn.targetGraphic = btnImg;
+        var colors = btn.colors;
+        colors.normalColor = Color.white;
+        colors.highlightedColor = new Color(0.9f, 0.9f, 0.95f, 1f);
+        colors.pressedColor = new Color(0.7f, 0.7f, 0.75f, 1f);
+        colors.fadeDuration = 0.1f;
+        btn.colors = colors;
+        btn.onClick.AddListener(onClick);
+
+        var btnLe = btnGo.AddComponent<LayoutElement>();
+        btnLe.preferredHeight = 46;
+        btnLe.flexibleWidth = 1;
+
+        GameObject lblGo = CreateUiElement("Label", btnGo.transform);
+        var lblRt = lblGo.GetComponent<RectTransform>();
+        lblRt.anchorMin = Vector2.zero;
+        lblRt.anchorMax = Vector2.one;
+        lblRt.offsetMin = Vector2.zero;
+        lblRt.offsetMax = Vector2.zero;
+
+        var lblTmp = lblGo.AddComponent<TextMeshProUGUI>();
+        lblTmp.text = label;
+        lblTmp.fontSize = 20;
+        lblTmp.fontStyle = FontStyles.Bold;
+        lblTmp.color = TextWhite;
+        lblTmp.alignment = TextAlignmentOptions.Center;
+        lblTmp.raycastTarget = false;
+    }
+
+    // ── Hourly Log Overlay ────────────────────────────────────────────────
+
+    /// <summary>Membuat overlay log per jam dengan ScrollView, mirip HourlyHistoryUI.</summary>
+    private void BuildHourlyOverlay()
+    {
+        Canvas canvas = GetComponentInParent<Canvas>();
+        Transform canvasRoot = canvas != null ? canvas.transform : transform.root;
+
+        _hourlyOverlay = CreateUiElement("HourlyLogOverlay", canvasRoot);
+        var overlayRt = _hourlyOverlay.GetComponent<RectTransform>();
+        overlayRt.anchorMin = Vector2.zero;
+        overlayRt.anchorMax = Vector2.one;
+        overlayRt.offsetMin = Vector2.zero;
+        overlayRt.offsetMax = Vector2.zero;
+
+        var ignoreLe = _hourlyOverlay.AddComponent<LayoutElement>();
+        ignoreLe.ignoreLayout = true;
+
+        var overlayImg = _hourlyOverlay.AddComponent<Image>();
+        overlayImg.color = TermBg;
+        overlayImg.raycastTarget = true;
+
+        // Card container
+        GameObject card = CreateUiElement("Card", _hourlyOverlay.transform);
+        var cardRt = card.GetComponent<RectTransform>();
+        cardRt.anchorMin = new Vector2(0.1f, 0.05f);
+        cardRt.anchorMax = new Vector2(0.9f, 0.95f);
+        cardRt.offsetMin = Vector2.zero;
+        cardRt.offsetMax = Vector2.zero;
+
+        var cardImg = card.AddComponent<Image>();
+        cardImg.color = TermBg;
+
+        var cardVlg = card.AddComponent<VerticalLayoutGroup>();
+        cardVlg.padding = new RectOffset(16, 16, 12, 12);
+        cardVlg.spacing = 6;
+        cardVlg.childAlignment = TextAnchor.UpperCenter;
+        cardVlg.childControlWidth = true;
+        cardVlg.childControlHeight = true;
+        cardVlg.childForceExpandWidth = true;
+        cardVlg.childForceExpandHeight = false;
+
+        // Title
+        AddCardLabel(card.transform, "Log Per Jam", 20, HeaderCyan,
+            FontStyles.Bold, TextAlignmentOptions.Center, 32);
+
+        // ScrollView
+        GameObject scrollView = CreateUiElement("ScrollView", card.transform);
+        var svLe = scrollView.AddComponent<LayoutElement>();
+        svLe.flexibleHeight = 1;
+        svLe.flexibleWidth = 1;
+
+        var svImg = scrollView.AddComponent<Image>();
+        svImg.color = new Color(0, 0, 0, 0);
+        svImg.raycastTarget = true;
+
+        var scrollRect = scrollView.AddComponent<ScrollRect>();
+        scrollRect.horizontal = false;
+        scrollRect.vertical = true;
+        scrollRect.movementType = ScrollRect.MovementType.Clamped;
+
+        // Viewport
+        GameObject viewport = CreateUiElement("Viewport", scrollView.transform);
+        var vpRt = viewport.GetComponent<RectTransform>();
+        vpRt.anchorMin = Vector2.zero;
+        vpRt.anchorMax = Vector2.one;
+        vpRt.offsetMin = Vector2.zero;
+        vpRt.offsetMax = Vector2.zero;
+
+        var vpMask = viewport.AddComponent<Mask>();
+        vpMask.showMaskGraphic = false;
+        var vpImg = viewport.AddComponent<Image>();
+        vpImg.color = Color.white;
+        vpImg.raycastTarget = true;
+
+        scrollRect.viewport = vpRt;
+
+        // Content
+        GameObject content = CreateUiElement("Content", viewport.transform);
+        var contentRt = content.GetComponent<RectTransform>();
+        contentRt.anchorMin = new Vector2(0, 1);
+        contentRt.anchorMax = new Vector2(1, 1);
+        contentRt.pivot = new Vector2(0.5f, 1f);
+        contentRt.sizeDelta = new Vector2(0, 0);
+
+        var contentVlg = content.AddComponent<VerticalLayoutGroup>();
+        contentVlg.padding = new RectOffset(8, 8, 4, 4);
+        contentVlg.spacing = 2;
+        contentVlg.childControlWidth = true;
+        contentVlg.childControlHeight = true;
+        contentVlg.childForceExpandWidth = true;
+        contentVlg.childForceExpandHeight = false;
+
+        var contentCsf = content.AddComponent<ContentSizeFitter>();
+        contentCsf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+        scrollRect.content = contentRt;
+
+        _hourlyContentParent = content.transform;
+
+        // Close button
+        GameObject btnClose = CreateUiElement("BtnClose", card.transform);
+        var closeBtnImg = btnClose.AddComponent<Image>();
+        closeBtnImg.color = BtnBackColor;
+        var closeBtn = btnClose.AddComponent<Button>();
+        closeBtn.targetGraphic = closeBtnImg;
+        closeBtn.onClick.AddListener(HideHourlyLog);
+        var closeLe = btnClose.AddComponent<LayoutElement>();
+        closeLe.preferredHeight = 36;
+        closeLe.flexibleWidth = 1;
+
+        GameObject closeLbl = CreateUiElement("Label", btnClose.transform);
+        var closeLblRt = closeLbl.GetComponent<RectTransform>();
+        closeLblRt.anchorMin = Vector2.zero;
+        closeLblRt.anchorMax = Vector2.one;
+        closeLblRt.offsetMin = Vector2.zero;
+        closeLblRt.offsetMax = Vector2.zero;
+        var closeTmp = closeLbl.AddComponent<TextMeshProUGUI>();
+        closeTmp.text = "Kembali";
+        closeTmp.fontSize = 16;
+        closeTmp.fontStyle = FontStyles.Bold;
+        closeTmp.color = TextWhite;
+        closeTmp.alignment = TextAlignmentOptions.Center;
+        closeTmp.raycastTarget = false;
+
+        _hourlyOverlay.SetActive(false);
+    }
+
+    /// <summary>Tampilkan log per jam dari entry yang sedang dilihat.</summary>
+    private void OnViewHourlyLogClicked()
+    {
+        if (_currentDetailEntry == null) return;
+
+        BuildHourlyLogContent(_currentDetailEntry);
+
+        if (_hourlyOverlay != null)
+            _hourlyOverlay.SetActive(true);
+    }
+
+    /// <summary>Sembunyikan overlay log per jam.</summary>
+    private void HideHourlyLog()
+    {
+        if (_hourlyOverlay != null)
+            _hourlyOverlay.SetActive(false);
+    }
+
+    /// <summary>Isi konten log per jam dari data entry yang tersimpan.</summary>
+    private void BuildHourlyLogContent(SimulationHistoryEntry entry)
+    {
+        if (_hourlyContentParent == null) return;
+
+        foreach (Transform child in _hourlyContentParent)
+            Destroy(child.gameObject);
+
+        if (entry.hourlySnapshots == null || entry.hourlySnapshots.Count == 0)
+        {
+            AddTerminalLine("Belum ada data log per jam untuk simulasi ini.", InitWhite, FontSizeNormal);
+            return;
+        }
+
+        // SYSTEM BOOT header
+        AddTerminalLine(
+            $">>> SYSTEM BOOT... Memuat Kalkulasi Parameter dari JAM {entry.startHour:00}:00",
+            HeaderCyan, FontSizeHeader, FontStyles.Bold);
+
+        float initPercent = entry.maxBatteryWh > 0
+            ? (entry.initialBatteryWh / entry.maxBatteryWh) * 100f
+            : 0f;
+
+        AddTerminalLine(
+            $"[INIT] Baterai Awal disetel: {entry.initialBatteryWh:F0} Wh ({initPercent:F0}%)",
+            InitWhite, FontSizeNormal);
+
+        AddTerminalSpacer();
+
+        for (int i = 0; i < entry.hourlySnapshots.Count; i++)
+        {
+            HourlySnapshot snap = entry.hourlySnapshots[i];
+            BuildHourBlock(snap);
+
+            if (i < entry.hourlySnapshots.Count - 1)
+                AddTerminalSpacer();
+        }
+    }
+
+    /// <summary>Bangun satu blok jam di log terminal.</summary>
+    private void BuildHourBlock(HourlySnapshot snap)
+    {
+        bool hasWarning = snap.warnings != null && snap.warnings.Count > 0;
+        Color hourColor = hasWarning ? HourYellow : HourGreen;
+        AddTerminalLine($"[HISTORY] JAM {snap.hour:00}:00", hourColor, FontSizeHeader, FontStyles.Bold);
+
+        AddTerminalRichLine($"> P (Surya) : <b>{snap.solarPowerWatt:F0} W</b>");
+
+        string loadDetail = BuildLoadDetail(snap);
+        AddTerminalRichLine($"> E (Beban) : {loadDetail}");
+
+        Color batColor = GetBatteryColor(snap);
+        AddTerminalLine($"> Sisa Bat : {snap.batteryRemainingWh:F0} Wh", batColor, FontSizeNormal, FontStyles.Bold);
+
+        if (snap.warnings != null)
+        {
+            foreach (string warning in snap.warnings)
+            {
+                bool isCritical = warning.Contains("Kritis");
+                Color warnColor = isCritical ? WarnRed : WarnYellow;
+                string tag = isCritical ? "Sains" : "Engineering";
+                AddTerminalLine($"  [{tag}]  {warning}", warnColor, FontSizeSmall, FontStyles.Italic);
+            }
+        }
+    }
+
+    /// <summary>Bangun string detail beban elektronik.</summary>
+    private static string BuildLoadDetail(HourlySnapshot snap)
+    {
+        if (snap.appliances == null || snap.appliances.Count == 0)
+            return "[ - ] = 0 W";
+
+        var parts = new List<string>();
+        foreach (ApplianceEntry app in snap.appliances)
+        {
+            if (app.count > 1)
+                parts.Add($"{app.name} ({app.count}x{app.watt:F0}W)");
+            else
+                parts.Add($"{app.name} ({app.watt:F0}W)");
+        }
+
+        string detail = string.Join(", ", parts);
+        return $"[ {detail} ] = <b>{snap.loadWatt:F0} W</b>";
+    }
+
+    /// <summary>Tentukan warna teks sisa baterai berdasarkan level.</summary>
+    private Color GetBatteryColor(HourlySnapshot snap)
+    {
+        if (snap.batteryMaxWh <= 0) return TextWhite;
+        float ratio = snap.batteryRemainingWh / snap.batteryMaxWh;
+        if (ratio <= 0.05f) return WarnRed;
+        if (ratio < 0.3f) return WarnYellow;
+        return LabelGreen;
+    }
+
+    // ── Terminal Line Helpers ──────────────────────────────────────────────
+
+    /// <summary>Tambahkan satu baris teks ke log terminal.</summary>
+    private void AddTerminalLine(string text, Color color, int fontSize,
+        FontStyles style = FontStyles.Normal)
+    {
+        GameObject lineGo = CreateUiElement("LogLine", _hourlyContentParent);
+
+        var tmp = lineGo.AddComponent<TextMeshProUGUI>();
+        tmp.text = text;
+        tmp.color = color;
+        tmp.fontSize = fontSize;
+        tmp.fontStyle = style;
+        tmp.alignment = TextAlignmentOptions.TopLeft;
+        tmp.raycastTarget = false;
+        tmp.enableWordWrapping = true;
+        tmp.overflowMode = TextOverflowModes.Overflow;
+
+        var le = lineGo.AddComponent<LayoutElement>();
+        le.flexibleWidth = 1;
+
+        var csf = lineGo.AddComponent<ContentSizeFitter>();
+        csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+    }
+
+    /// <summary>Tambahkan satu baris teks rich ke log terminal.</summary>
+    private void AddTerminalRichLine(string richText)
+    {
+        GameObject lineGo = CreateUiElement("LogLine", _hourlyContentParent);
+
+        var tmp = lineGo.AddComponent<TextMeshProUGUI>();
+        tmp.text = richText;
+        tmp.color = TextWhite;
+        tmp.fontSize = FontSizeNormal;
+        tmp.richText = true;
+        tmp.alignment = TextAlignmentOptions.TopLeft;
+        tmp.raycastTarget = false;
+        tmp.enableWordWrapping = true;
+        tmp.overflowMode = TextOverflowModes.Overflow;
+
+        var le = lineGo.AddComponent<LayoutElement>();
+        le.flexibleWidth = 1;
+
+        var csf = lineGo.AddComponent<ContentSizeFitter>();
+        csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+    }
+
+    /// <summary>Tambahkan spacer kosong antar blok jam.</summary>
+    private void AddTerminalSpacer()
+    {
+        GameObject spacer = CreateUiElement("Spacer", _hourlyContentParent);
+        var le = spacer.AddComponent<LayoutElement>();
+        le.preferredHeight = 12f;
+        le.flexibleWidth = 1f;
+    }
+
+    // ── Detail Helpers ────────────────────────────────────────────────────
 
     /// <summary>Membuat garis pemisah horizontal tipis.</summary>
     private void CreateDivider(Transform parent)
@@ -311,46 +661,6 @@ public class SimulationHistoryUI : MonoBehaviour
         var divLe = divider.AddComponent<LayoutElement>();
         divLe.preferredHeight = 1;
         divLe.flexibleWidth = 1;
-    }
-
-    /// <summary>Membuat tombol "Kembali" di bagian bawah card.</summary>
-    private void CreateCloseButton(Transform parent)
-    {
-        GameObject btnClose = CreateUiElement("BtnClose", parent);
-
-        var closeBtnImg = btnClose.AddComponent<Image>();
-        closeBtnImg.color = BtnBackColor;
-
-        var closeBtn = btnClose.AddComponent<Button>();
-        closeBtn.targetGraphic = closeBtnImg;
-        closeBtn.onClick.AddListener(HideDetail);
-
-        var closeBtnColors = closeBtn.colors;
-        closeBtnColors.normalColor = Color.white;
-        closeBtnColors.highlightedColor = new Color(0.9f, 0.9f, 0.95f, 1f);
-        closeBtnColors.pressedColor = new Color(0.7f, 0.7f, 0.75f, 1f);
-        closeBtnColors.fadeDuration = 0.1f;
-        closeBtn.colors = closeBtnColors;
-
-        var closeLe = btnClose.AddComponent<LayoutElement>();
-        closeLe.preferredHeight = 52;
-        closeLe.flexibleWidth = 1;
-
-        // Label teks
-        GameObject closeLbl = CreateUiElement("Label", btnClose.transform);
-        var closeLblRt = closeLbl.GetComponent<RectTransform>();
-        closeLblRt.anchorMin = Vector2.zero;
-        closeLblRt.anchorMax = Vector2.one;
-        closeLblRt.offsetMin = Vector2.zero;
-        closeLblRt.offsetMax = Vector2.zero;
-
-        var closeTmp = closeLbl.AddComponent<TextMeshProUGUI>();
-        closeTmp.text = "Kembali";
-        closeTmp.fontSize = 22;
-        closeTmp.fontStyle = FontStyles.Bold;
-        closeTmp.color = TextWhite;
-        closeTmp.alignment = TextAlignmentOptions.Center;
-        closeTmp.raycastTarget = false;
     }
 
     /// <summary>Membuat satu baris stat: Label di kiri, Value di kanan.</summary>
@@ -369,7 +679,6 @@ public class SimulationHistoryUI : MonoBehaviour
         rowLe.preferredHeight = 46;
         rowLe.flexibleWidth = 1;
 
-        // Label
         GameObject lblGo = CreateUiElement("Label", row.transform);
         var lblTmp = lblGo.AddComponent<TextMeshProUGUI>();
         lblTmp.text = label;
@@ -381,7 +690,6 @@ public class SimulationHistoryUI : MonoBehaviour
         lblLe.preferredWidth = 280;
         lblLe.preferredHeight = 46;
 
-        // Value
         GameObject valGo = CreateUiElement("Value", row.transform);
         var valTmp = valGo.AddComponent<TextMeshProUGUI>();
         valTmp.text = "-";
@@ -405,7 +713,8 @@ public class SimulationHistoryUI : MonoBehaviour
         List<SimulationHistoryEntry> entries = SimulationHistoryManager.LoadAll();
         if (index < 0 || index >= entries.Count) return;
 
-        PopulateDetail(entries[index]);
+        _currentDetailEntry = entries[index];
+        PopulateDetail(_currentDetailEntry);
 
         if (_detailOverlay != null)
             _detailOverlay.SetActive(true);
@@ -416,6 +725,8 @@ public class SimulationHistoryUI : MonoBehaviour
     {
         if (_detailOverlay != null)
             _detailOverlay.SetActive(false);
+
+        _currentDetailEntry = null;
     }
 
     /// <summary>Isi semua field detail sesuai data entry.</summary>
@@ -450,7 +761,7 @@ public class SimulationHistoryUI : MonoBehaviour
         }
     }
 
-    // ── Delete Entry ──────────────────────────────────────────────────────
+    // ── Delete / Clear ────────────────────────────────────────────────────
 
     /// <summary>Hapus satu entry dan rebuild list.</summary>
     private void DeleteEntry(int index)
@@ -458,8 +769,6 @@ public class SimulationHistoryUI : MonoBehaviour
         SimulationHistoryManager.DeleteAt(index);
         Rebuild();
     }
-
-    // ── Clear All ─────────────────────────────────────────────────────────
 
     private void OnClearClicked()
     {

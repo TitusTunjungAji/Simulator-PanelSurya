@@ -56,8 +56,10 @@ public class SolarPanel : MonoBehaviour
         // Daya (Watt) = irradiansi x luas x efisiensi x faktor intensitas x faktor sudut
         CurrentPower = peakIrradiance * panelArea * panelEfficiency * sunIntensityFactor * angleFactor;
 
-        // Energi (kWh) = akumulasi daya x waktu (dikonversi dari detik ke jam)
-        TotalEnergy += CurrentPower * Time.deltaTime / SecondsPerHour;
+        // Energi (kWh) = akumulasi daya x waktu simulasi
+        // deltaSimHours = jam simulasi yang berlalu per frame
+        float deltaSimHours = sunController.SimulationHoursPerSecond * Time.deltaTime;
+        TotalEnergy += CurrentPower * deltaSimHours / 1000f; // Watt * jam / 1000 = kWh
 
         UpdateLabels();
     }
@@ -90,13 +92,28 @@ public class SolarPanel : MonoBehaviour
         return false;
     }
 
-    /// <summary>Menghitung faktor intensitas matahari berdasarkan waktu dari SunController (0-1).</summary>
+    /// <summary>
+    /// Menghitung faktor intensitas matahari berdasarkan waktu dari SunController (0-1).
+    /// Rumus: 0.85 * (1 - (0.004 * 25 * MAX(COS(RADIANS(180 - (timeOfDay/24)*360)), 0)))
+    /// </summary>
     float CalculateSunIntensityFactor()
     {
         if (sunController == null) return 0f;
 
         float timeOfDay = sunController.timeOfDay;
-        return Mathf.Clamp01(Mathf.Sin(timeOfDay / 24f * Mathf.PI));
+
+        // Konversi sudut: 180 - (timeOfDay / 24) * 360, lalu ke radian
+        float angleDeg = 180f - (timeOfDay / 24f) * 360f;
+        float angleRad = angleDeg * Mathf.Deg2Rad;
+
+        float cosValue = Mathf.Max(Mathf.Cos(angleRad), 0f);
+
+        const float tempCoefficient = 0.004f;
+        const float tempDelta = 25f;
+        const float baseEfficiency = 0.85f;
+
+        float factor = baseEfficiency * (1f - (tempCoefficient * tempDelta * cosValue));
+        return Mathf.Clamp01(factor);
     }
 
     /// <summary>

@@ -39,18 +39,36 @@ public class UIPanelSlider : MonoBehaviour
     private RectTransform _rectTransform;
     private bool _isVisible = true;
     private bool _isAnimating = false;
+    private bool _positionsCached = false;
     private Vector2 _visiblePosition;
     private Vector2 _hiddenPosition;
 
     private void Awake()
     {
         _rectTransform = GetComponent<RectTransform>();
-        CachePositions();
+
+        // Jangan timpa posisi jika sudah di-cache oleh SlideIn() sebelum Awake
+        if (!_positionsCached)
+            CachePositions();
 
         if (toggleButton != null)
             toggleButton.onClick.AddListener(Toggle);
 
         UpdateButtonLabel();
+    }
+
+    private void OnEnable()
+    {
+        // Saat panel diaktifkan (termasuk via SetActive), hide dependent objects
+        _isVisible = true;
+        UpdateDependentObjects();
+    }
+
+    private void OnDisable()
+    {
+        // Saat panel dinonaktifkan, show dependent objects kembali
+        _isVisible = false;
+        UpdateDependentObjects();
     }
 
 
@@ -67,6 +85,7 @@ public class UIPanelSlider : MonoBehaviour
         // Left panel slides left (negative X) to hide, right panel slides right (positive X).
         float hiddenOffset = panelSide == SlideDirection.Left ? -distance : distance;
         _hiddenPosition = new Vector2(_visiblePosition.x + hiddenOffset, _visiblePosition.y);
+        _positionsCached = true;
     }
 
     /// <summary>
@@ -107,6 +126,53 @@ public class UIPanelSlider : MonoBehaviour
         _isVisible = true;
         _rectTransform.anchoredPosition = _visiblePosition;
         UpdateButtonLabel();
+    }
+
+    /// <summary>
+    /// Aktifkan panel dari posisi hidden, lalu animasikan slide masuk ke posisi visible.
+    /// Cocok dipanggil oleh sistem luar (misal SolarPanelInstaller) saat panel perlu muncul.
+    /// </summary>
+    public void SlideIn()
+    {
+        if (_rectTransform == null)
+            _rectTransform = GetComponent<RectTransform>();
+
+        // Cache posisi visible dari anchoredPosition saat ini (sebelum dipindah)
+        if (!_positionsCached)
+            CachePositions();
+
+        // Pindah ke posisi hidden dulu, lalu aktifkan GO
+        _rectTransform.anchoredPosition = _hiddenPosition;
+        gameObject.SetActive(true);
+
+        _isVisible = true;
+        UpdateButtonLabel();
+        UpdateDependentObjects();
+        StopAllCoroutines();
+        StartCoroutine(SlideCoroutine(_visiblePosition));
+    }
+
+    /// <summary>
+    /// Animasikan slide keluar lalu nonaktifkan GameObject.
+    /// </summary>
+    public void SlideOut(System.Action onComplete = null)
+    {
+        if (_rectTransform == null)
+            _rectTransform = GetComponent<RectTransform>();
+
+        CachePositions();
+
+        _isVisible = false;
+        UpdateButtonLabel();
+        UpdateDependentObjects();
+        StartCoroutine(SlideOutCoroutine(onComplete));
+    }
+
+    private IEnumerator SlideOutCoroutine(System.Action onComplete)
+    {
+        yield return SlideCoroutine(_hiddenPosition);
+        gameObject.SetActive(false);
+        onComplete?.Invoke();
     }
 
     private IEnumerator SlideCoroutine(Vector2 targetPosition)

@@ -76,8 +76,11 @@ public class FurnitureInstaller : MonoBehaviour
 
         _isFurnitureMode = true;
 
-        if (uiLeft      != null) uiLeft.SetActive(true);
-        if (uiLeftSlider != null) uiLeftSlider.ResetToVisible();
+        // Animasikan slide-in panel dari kiri (mirip UI Left SP)
+        if (uiLeftSlider != null)
+            uiLeftSlider.SlideIn();
+        else if (uiLeft != null)
+            uiLeft.SetActive(true);
 
         // Jika orbit sedang disabled (artinya baru exit dari mode lain), jalankan transisi
         // kamera dari posisi saat ini (misalnya atap) ke posisi orbit home, lalu re-enable orbit.
@@ -123,12 +126,10 @@ public class FurnitureInstaller : MonoBehaviour
     {
         _isFurnitureMode = false;
 
-        // Reset slider ke posisi visible agar room buttons (yg mungkin di-hide oleh slide) dikembalikan
+        // Animasikan slide-out lalu nonaktifkan panel
         if (uiLeftSlider != null)
-            uiLeftSlider.ResetToVisible();
-
-        // Sembunyikan UI Left
-        if (uiLeft != null)
+            uiLeftSlider.SlideOut();
+        else if (uiLeft != null)
             uiLeft.SetActive(false);
 
         UpdateButtonText();
@@ -142,6 +143,7 @@ public class FurnitureInstaller : MonoBehaviour
     {
         _isFurnitureMode = false;
 
+        // Langsung sembunyikan tanpa animasi saat force exit
         if (uiLeftSlider != null)
             uiLeftSlider.ResetToVisible();
 

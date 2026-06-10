@@ -40,6 +40,9 @@ public class BatteryManager : MonoBehaviour
     [Tooltip("Ambang batas minimum charge (kWh) sebelum dianggap kosong.")]
     [SerializeField] private float emptyThreshold = 0.001f;
 
+    [Tooltip("Efisiensi inverter untuk konversi DC ke AC (0-1). Default 0.90 = 90%.")]
+    [SerializeField] private float inverterEfficiency = 0.90f;
+
     // ── State ──────────────────────────────────────────────────────────────
     public float CurrentCharge { get; private set; } = 0f;
     public float MaxCapacity   => maxCapacity;
@@ -80,8 +83,15 @@ public class BatteryManager : MonoBehaviour
     /// <summary>Total output daya semua panel surya yang terdaftar saat ini (Watt).</summary>
     public float CurrentSolarPower { get; private set; } = 0f;
 
+    /// <summary>Output AC saat ini (Watt) = daya DC x efisiensi inverter.</summary>
+    public float CurrentACOutput { get; private set; } = 0f;
+
+    /// <summary>Efisiensi inverter DC-AC (0-1).</summary>
+    public float InverterEfficiency => inverterEfficiency;
+
     private bool _lastHasPower = false;
     private readonly List<SolarPanel> _registeredPanels = new();
+    private SunController _sunController;
 
     // ── Lifecycle ──────────────────────────────────────────────────────────
     private void Awake()
@@ -104,8 +114,9 @@ public class BatteryManager : MonoBehaviour
 
     private void Start()
     {
-        // Auto-discover panel yang sudah ada di scene (misal jika masuk Play Mode
-        // saat panel sudah terpasang).
+        _sunController = FindFirstObjectByType<SunController>();
+
+        // Auto-discover panel yang sudah ada di scene
         foreach (SolarPanel panel in FindObjectsByType<SolarPanel>(FindObjectsSortMode.None))
             RegisterPanel(panel);
     }
@@ -118,29 +129,34 @@ public class BatteryManager : MonoBehaviour
             if (panel != null) solarInput += panel.CurrentPower;
         CurrentSolarPower = solarInput;
 
+        // Output AC = daya DC x efisiensi inverter
+        CurrentACOutput = solarInput * inverterEfficiency;
+
         if (SimulationManager.Instance == null || !SimulationManager.Instance.IsSimulationRunning)
             return;
 
-        float deltaHours = Time.deltaTime / 3600f;
+        // Hitung delta jam simulasi per frame
+        // Dengan dayDuration=24: 1 detik real = 1 jam simulasi
+        float simHoursPerSec = _sunController != null ? _sunController.SimulationHoursPerSecond : 1f;
+        float deltaSimHours = simHoursPerSec * Time.deltaTime;
 
-        // 1. Isi pool dari output semua panel (Watt → kWh)
-        EnergyPool += solarInput * deltaHours;
-        TotalSolarEnergyGenerated += solarInput * deltaHours;
+        // 1. Isi pool dari output semua panel (Watt × jam / 1000 → kWh)
+        EnergyPool += solarInput * deltaSimHours / 1000f;
+        TotalSolarEnergyGenerated += solarInput * deltaSimHours / 1000f;
 
         // 2. Battery mengambil dari pool, dibatasi maxChargeRate.
-        // Jika battery sudah penuh, pool tidak dikuras — energi surplus menumpuk di pool.
         float chargeFromPool = 0f;
         if (CurrentCharge < maxCapacity)
         {
-            float maxTakeThisFrame = maxChargeRate * Time.deltaTime;
+            float maxTakeThisFrame = maxChargeRate * deltaSimHours;
             chargeFromPool = Mathf.Min(maxTakeThisFrame, EnergyPool);
             EnergyPool = Mathf.Max(0f, EnergyPool - chargeFromPool);
         }
 
-        // 3. Drain furnitur langsung dari battery (hanya jika battery punya daya)
+        // 3. Drain furnitur langsung dari battery (Watt × jam / 1000 → kWh)
         float drainKwh = 0f;
         if (HasPower && FurnitureManager.Instance != null)
-            drainKwh = FurnitureManager.Instance.TotalWattConsumed * deltaHours;
+            drainKwh = FurnitureManager.Instance.TotalWattConsumed * deltaSimHours / 1000f;
 
         // Akumulasi total konsumsi energi furnitur
         if (drainKwh > 0f)

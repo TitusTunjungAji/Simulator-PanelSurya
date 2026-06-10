@@ -9,7 +9,7 @@ public class SunController : MonoBehaviour
 
     [Header("Day Cycle")]
     [SerializeField] bool dayCycleActive = false;
-    [SerializeField] float dayDuration = 120f; // durasi 1 hari penuh dalam detik
+    [SerializeField] float dayDuration = 24f; // durasi 1 hari penuh dalam detik (1 jam = 1 detik)
 
     [Header("UI")]
     [SerializeField] TMP_Text timeLabel;
@@ -99,6 +99,12 @@ public class SunController : MonoBehaviour
 
     /// <summary>Waktu hari saat ini dalam jam (0–24), hanya baca.</summary>
     public float TimeOfDay => timeOfDay;
+
+    /// <summary>
+    /// Berapa jam simulasi per detik real-time.
+    /// Dengan dayDuration=24, hasilnya 1.0 (1 jam simulasi = 1 detik real).
+    /// </summary>
+    public float SimulationHoursPerSecond => FullDay / dayDuration;
 
     /// <summary>Set waktu hari secara programatik (0–24).</summary>
     public void SetTime(float time)

@@ -1413,6 +1413,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1225352136}
+  - component: {fileID: 1225352137}
   m_Layer: 0
   m_Name: MenuController
   m_TagString: Untagged
@@ -1435,6 +1436,22 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1225352137
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1225352135}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4851b618e7b400b4fbeac209c72f066c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MenuController
+  simulasiSceneName: Simulasi
+  menuElements: []
+  historyPanel: {fileID: 0}
+  backFromHistoryButton: {fileID: 0}
 --- !u!1 &1405789366
 GameObject:
   m_ObjectHideFlags: 0
@@ -1745,11 +1762,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 275435240340847959, guid: 460013211ce749e49b404212822bcf2c, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 2016.8613
+      value: 1839.5557
       objectReference: {fileID: 0}
     - target: {fileID: 275435240340847959, guid: 460013211ce749e49b404212822bcf2c, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: 1048.4307
+      value: 959.77783
       objectReference: {fileID: 0}
     - target: {fileID: 275435240340847959, guid: 460013211ce749e49b404212822bcf2c, type: 3}
       propertyPath: m_AnchoredPosition.y
@@ -1777,11 +1794,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4126896320731865567, guid: 460013211ce749e49b404212822bcf2c, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 2016.8613
+      value: 1839.5557
       objectReference: {fileID: 0}
     - target: {fileID: 4126896320731865567, guid: 460013211ce749e49b404212822bcf2c, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: 1048.4307
+      value: 959.77783
       objectReference: {fileID: 0}
     - target: {fileID: 4126896320731865567, guid: 460013211ce749e49b404212822bcf2c, type: 3}
       propertyPath: m_AnchoredPosition.y
@@ -1797,11 +1814,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4729498670265721785, guid: 460013211ce749e49b404212822bcf2c, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 2016.8613
+      value: 1839.5557
       objectReference: {fileID: 0}
     - target: {fileID: 4729498670265721785, guid: 460013211ce749e49b404212822bcf2c, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: 1048.4307
+      value: 959.77783
       objectReference: {fileID: 0}
     - target: {fileID: 4729498670265721785, guid: 460013211ce749e49b404212822bcf2c, type: 3}
       propertyPath: m_AnchoredPosition.y
@@ -1817,11 +1834,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5284146779595636402, guid: 460013211ce749e49b404212822bcf2c, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 2016.8613
+      value: 1839.5557
       objectReference: {fileID: 0}
     - target: {fileID: 5284146779595636402, guid: 460013211ce749e49b404212822bcf2c, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: 1048.4307
+      value: 959.77783
       objectReference: {fileID: 0}
     - target: {fileID: 5284146779595636402, guid: 460013211ce749e49b404212822bcf2c, type: 3}
       propertyPath: m_AnchoredPosition.y
