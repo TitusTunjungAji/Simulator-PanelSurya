@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using TMPro;
+using SolarEdu;
 
 /// <summary>
 /// Menampilkan panel hasil simulasi saat simulasi berakhir.
@@ -11,7 +12,7 @@ using TMPro;
 /// </summary>
 public class SimulationResultsUI : MonoBehaviour
 {
-    private const int MainMenuSceneIndex = 0;
+    private const string MainMenuSceneName = "Menu";
     private const float ResultsDelaySeconds = 1f;
 
     [Header("Panel")]
@@ -71,7 +72,43 @@ public class SimulationResultsUI : MonoBehaviour
     {
         PopulateStats();
         SaveToHistory();
+        TrackSimulationResults();
+        SendSimulationToServer();
         StartCoroutine(ShowResultsAfterDelay());
+    }
+
+    /// <summary>Kirim hasil simulasi ke SolarEdu xAPI dengan skor.</summary>
+    private void TrackSimulationResults()
+    {
+        if (SolarEduManager.Instance == null) return;
+
+        var bm = BatteryManager.Instance;
+        var sm = SimulationManager.Instance;
+
+        // Hitung skor sederhana: energi solar / energi consumed * 100
+        float solarKwh    = bm != null ? bm.TotalSolarEnergyGenerated : 0f;
+        float consumedKwh = bm != null ? bm.TotalEnergyConsumed : 0f;
+        bool  sufficient  = bm != null && bm.WasPowerAlwaysSufficient;
+        int   panelCount  = bm != null ? bm.PanelCount : 0;
+        int   battCount   = bm != null ? bm.InstalledBatteryCount : 0;
+        float duration    = sm != null ? sm.SimulationDurationHours : 0f;
+
+        // Skor: 100 jika listrik cukup, proporsional jika tidak
+        int score = sufficient ? 100 : (consumedKwh > 0 ? Mathf.Clamp((int)(solarKwh / consumedKwh * 100f), 0, 99) : 0);
+
+        SolarEduManager.Instance.SendStatement(
+            SolarEduVerb.Menyelesaikan,
+            "solaredu://hasil-simulasi",
+            $"Hasil: {solarKwh:F2}kWh solar, {consumedKwh:F2}kWh consumed, {panelCount} panel, {battCount} baterai, {duration}jam",
+            new StatementResult
+            {
+                rawScore = score,
+                minScore = 0,
+                maxScore = 100,
+                success = sufficient,
+                completion = true,
+            }
+        );
     }
 
     /// <summary>Tunggu beberapa detik sebelum menampilkan panel hasil.</summary>
@@ -169,20 +206,156 @@ public class SimulationResultsUI : MonoBehaviour
             hourlyHistoryUI.Show();
         else
             Debug.LogWarning("[SimulationResultsUI] hourlyHistoryUI belum di-assign!");
+
+        // ── SolarEdu Tracking ──
+        if (SolarEduManager.Instance != null)
+        {
+            SolarEduManager.Instance.SendStatement(
+                SolarEduVerb.Mengamati,
+                "solaredu://hasil-simulasi/log-per-jam",
+                "Lihat Log Per Jam"
+            );
+        }
     }
 
-    /// <summary>Tutup panel hasil dan lanjutkan di scene simulasi. Data sudah tersimpan.</summary>
+    /// <summary>Tutup panel hasil dan kembalikan UI ke kondisi semula.</summary>
     private void OnContinueClicked()
     {
         if (resultsPanel != null)
             resultsPanel.SetActive(false);
+
+        if (SimulationManager.Instance != null)
+            SimulationManager.Instance.ExitResultsState();
     }
 
     // ── Navigation ─────────────────────────────────────────────────────────
 
-    /// <summary>Muat scene menu utama (scene index 0).</summary>
+    /// <summary>Muat scene menu utama.</summary>
     public void ExitToMenu()
     {
-        SceneManager.LoadScene(MainMenuSceneIndex);
+        SceneManager.LoadScene(MainMenuSceneName);
+    }
+
+    // ── Send to Server ─────────────────────────────────────────────────────
+
+    /// <summary>Kirim data simulasi lengkap (session + hourly logs) ke dashboard API.</summary>
+    private void SendSimulationToServer()
+    {
+        if (SolarEduManager.Instance == null || SolarEduManager.Instance.config == null) return;
+
+        var bm = BatteryManager.Instance;
+        var fm = FurnitureManager.Instance;
+        var sm = SimulationManager.Instance;
+        var hl = SimulationHourlyLogger.Instance;
+
+        float solarKwh    = bm != null ? bm.TotalSolarEnergyGenerated : 0f;
+        float consumedKwh = bm != null ? bm.TotalEnergyConsumed : 0f;
+        bool  sufficient  = bm != null && bm.WasPowerAlwaysSufficient;
+        int   score       = sufficient ? 100 : (consumedKwh > 0 ? Mathf.Clamp((int)(solarKwh / consumedKwh * 100f), 0, 99) : 0);
+
+        // Build hourly logs array
+        var hourlyLogs = new System.Collections.Generic.List<ServerHourlyLog>();
+        if (hl != null)
+        {
+            foreach (var snap in hl.Snapshots)
+            {
+                var log = new ServerHourlyLog
+                {
+                    hour = snap.hour,
+                    solarPowerWatt = snap.solarPowerWatt,
+                    loadWatt = snap.loadWatt,
+                    batteryRemainingWh = snap.batteryRemainingWh,
+                    batteryMaxWh = snap.batteryMaxWh,
+                };
+                hourlyLogs.Add(log);
+            }
+        }
+
+        // Build payload
+        var payload = new ServerSimulationPayload
+        {
+            userId = SolarEduManager.Instance.actorAccountName,
+            simulationDate = System.DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+            durationHours = sm != null ? sm.SimulationDurationHours : 0f,
+            startHour = hl != null ? hl.StartHour : 0,
+            solarPanelCount = bm != null ? bm.PanelCount : 0,
+            batteryCount = bm != null ? bm.InstalledBatteryCount : 0,
+            furnitureWatt = fm != null ? fm.TotalWattConsumed : 0f,
+            initialBatteryWh = hl != null ? hl.InitialBatteryWh : 0f,
+            maxBatteryWh = hl != null ? hl.MaxBatteryWh : 0f,
+            solarEnergyKwh = solarKwh,
+            energyConsumedKwh = consumedKwh,
+            powerSufficient = sufficient,
+            score = score,
+        };
+
+        // Serialize manually because JsonUtility can't handle List in nested object cleanly
+        string logsJson = "[";
+        for (int i = 0; i < hourlyLogs.Count; i++)
+        {
+            if (i > 0) logsJson += ",";
+            logsJson += JsonUtility.ToJson(hourlyLogs[i]);
+        }
+        logsJson += "]";
+
+        string baseJson = JsonUtility.ToJson(payload);
+        // Insert hourlyLogs array before last '}'
+        string fullJson = baseJson.TrimEnd('}') + ",\"hourlyLogs\":" + logsJson + "}";
+
+        StartCoroutine(PostSimulationData(fullJson));
+    }
+
+    private IEnumerator PostSimulationData(string json)
+    {
+        var config = SolarEduManager.Instance.config;
+        string url = config.apiUrl.TrimEnd('/') + "/api/simulations";
+
+        var request = new UnityEngine.Networking.UnityWebRequest(url, "POST");
+        byte[] bodyRaw = System.Text.Encoding.UTF8.GetBytes(json);
+        request.uploadHandler = new UnityEngine.Networking.UploadHandlerRaw(bodyRaw);
+        request.downloadHandler = new UnityEngine.Networking.DownloadHandlerBuffer();
+        request.SetRequestHeader("Content-Type", "application/json");
+        request.SetRequestHeader("Authorization", config.GetAuthHeader());
+
+        yield return request.SendWebRequest();
+
+        if (request.result == UnityEngine.Networking.UnityWebRequest.Result.Success)
+        {
+            Debug.Log($"[SolarEdu] Simulasi data terkirim! Response: {request.downloadHandler.text}");
+        }
+        else
+        {
+            Debug.LogError($"[SolarEdu] Gagal kirim simulasi data: {request.error} — {request.downloadHandler.text}");
+        }
+    }
+
+    // ── Server payload classes ─────────────────────────────────────────────
+
+    [System.Serializable]
+    private class ServerSimulationPayload
+    {
+        public string userId;
+        public string simulationDate;
+        public float durationHours;
+        public int startHour;
+        public int solarPanelCount;
+        public int batteryCount;
+        public float furnitureWatt;
+        public float initialBatteryWh;
+        public float maxBatteryWh;
+        public float solarEnergyKwh;
+        public float energyConsumedKwh;
+        public bool powerSufficient;
+        public int score;
+    }
+
+    [System.Serializable]
+    private class ServerHourlyLog
+    {
+        public int hour;
+        public float solarPowerWatt;
+        public float loadWatt;
+        public float batteryRemainingWh;
+        public float batteryMaxWh;
     }
 }

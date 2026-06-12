@@ -8,7 +8,7 @@ using UnityEngine.Events;
 ///   Solar Panels → [EnergyPool] → Battery (dicapped oleh MaxChargeRate)
 ///
 /// EnergyPool naik setiap frame dari output semua panel terdaftar.
-/// Battery mengambil dari pool dengan kecepatan maksimum MaxChargeRate (kWh/s).
+/// Battery mengambil dari pool dengan kecepatan maksimum MaxChargeRate (kWh/jam-sim).
 /// Jika pool kosong, battery tidak bisa mengisi walau ada panel.
 /// Furnitur menguras battery langsung (bukan dari pool).
 /// </summary>
@@ -34,11 +34,11 @@ public class BatteryManager : MonoBehaviour
     [Tooltip("Kapasitas maksimum battery dalam kWh.")]
     [SerializeField] private float maxCapacity = 10f;
 
-    [Tooltip("Kecepatan maksimum pengisian battery dari pool (kWh per detik).")]
+    [Tooltip("Kecepatan maksimum pengisian battery dari pool (kWh per jam simulasi).")]
     [SerializeField] private float maxChargeRate = 0.5f;
 
-    [Tooltip("Ambang batas minimum charge (kWh) sebelum dianggap kosong.")]
-    [SerializeField] private float emptyThreshold = 0.001f;
+    [Tooltip("Ambang batas minimum charge sebagai rasio kapasitas (0–1) sebelum dianggap kosong. Default 0.01 = 1% kapasitas.")]
+    [SerializeField] private float emptyThresholdRatio = 0.01f;
 
     [Tooltip("Efisiensi inverter untuk konversi DC ke AC (0-1). Default 0.90 = 90%.")]
     [SerializeField] private float inverterEfficiency = 0.90f;
@@ -60,22 +60,45 @@ public class BatteryManager : MonoBehaviour
     /// <summary>Total energi kumulatif yang dihasilkan semua panel surya selama simulasi (kWh).</summary>
     public float TotalSolarEnergyGenerated { get; private set; } = 0f;
 
-    /// <summary>True jika selama simulasi daya tidak pernah habis saat furnitur aktif.</summary>
-    public bool WasPowerAlwaysSufficient => !_powerEverInsufficient;
-    private bool _powerEverInsufficient = false;
+    /// <summary>
+    /// True jika selama simulasi daya tidak pernah habis saat furnitur aktif.
+    /// Mengembalikan false jika baterai pernah habis setelah sempat terisi,
+    /// atau jika furnitur aktif tetapi baterai tidak pernah terisi sama sekali.
+    /// </summary>
+    public bool WasPowerAlwaysSufficient
+    {
+        get
+        {
+            if (_powerEverInsufficient) return false;
+            // Baterai tidak pernah terisi padahal furnitur aktif → tidak mencukupi
+            if (_furnitureWasEverActive && !_powerWasEverSufficient) return false;
+            return true;
+        }
+    }
+
+    private bool _powerEverInsufficient  = false;
+
+    /// <summary>True setelah baterai pernah berada di atas threshold (HasPower = true).</summary>
+    private bool _powerWasEverSufficient = false;
+
+    /// <summary>True jika furnitur pernah aktif selama simulasi berjalan.</summary>
+    private bool _furnitureWasEverActive = false;
+
+    /// <summary>Akumulasi jam simulasi yang sudah berlalu sejak simulasi dimulai.</summary>
+    private float _simElapsedHours = 0f;
 
     /// <summary>
-    /// True setelah baterai pernah terisi di atas threshold minimal satu kali.
-    /// Digunakan untuk menghindari false-positive "tidak tercukupi" di frame pertama simulasi
-    /// saat baterai masih kosong tapi belum sempat diisi solar.
+    /// Grace period (jam simulasi) sebelum pengecekan kecukupan daya dimulai.
+    /// Hanya digunakan bersama _powerWasEverSufficient agar false-positive di awal simulasi
+    /// (saat baterai masih dalam fase pengisian awal) tidak ikut ter-flag.
     /// </summary>
-    private bool _batteryEverCharged = false;
+    private const float SufficiencyGracePeriodHours = 0.05f;
 
     /// <summary>Persentase charge saat ini (0-1).</summary>
     public float ChargeRatio => maxCapacity > 0f ? CurrentCharge / maxCapacity : 0f;
 
     /// <summary>True jika battery masih punya daya di atas threshold.</summary>
-    public bool HasPower => CurrentCharge > emptyThreshold;
+    public bool HasPower => CurrentCharge > maxCapacity * emptyThresholdRatio;
 
     /// <summary>Jumlah solar panel yang saat ini terdaftar.</summary>
     public int PanelCount => _registeredPanels.Count;
@@ -108,7 +131,9 @@ public class BatteryManager : MonoBehaviour
         TotalEnergyConsumed       = 0f;
         TotalSolarEnergyGenerated = 0f;
         _powerEverInsufficient    = false;
-        _batteryEverCharged       = false;
+        _powerWasEverSufficient   = false;
+        _furnitureWasEverActive   = false;
+        _simElapsedHours          = 0f;
         _lastHasPower             = false;
     }
 
@@ -140,47 +165,70 @@ public class BatteryManager : MonoBehaviour
         float simHoursPerSec = _sunController != null ? _sunController.SimulationHoursPerSecond : 1f;
         float deltaSimHours = simHoursPerSec * Time.deltaTime;
 
-        // 1. Isi pool dari output semua panel (Watt × jam / 1000 → kWh)
+        // Akumulasi waktu simulasi (untuk grace period kecukupan daya)
+        _simElapsedHours += deltaSimHours;
+
+        // 1. Isi pool dari output semua panel (Watt × jam simulasi ÷ 1000 → kWh)
         EnergyPool += solarInput * deltaSimHours / 1000f;
         TotalSolarEnergyGenerated += solarInput * deltaSimHours / 1000f;
 
-        // 2. Battery mengambil dari pool, dibatasi maxChargeRate.
+        // 2. Battery mengambil dari pool hanya jika panel masih aktif menghasilkan daya.
+        //    Energi pool yang tidak terserap saat panel mati dianggap hilang —
+        //    secara fisik, energi surplus DC tidak bisa "ditunda" ke malam hari.
         float chargeFromPool = 0f;
-        if (CurrentCharge < maxCapacity)
+        if (solarInput > 0f && CurrentCharge < maxCapacity)
         {
             float maxTakeThisFrame = maxChargeRate * deltaSimHours;
             chargeFromPool = Mathf.Min(maxTakeThisFrame, EnergyPool);
             EnergyPool = Mathf.Max(0f, EnergyPool - chargeFromPool);
         }
+        else if (solarInput <= 0f)
+        {
+            // Panel mati (malam): buang sisa pool agar tidak terpakai di luar jam surya.
+            EnergyPool = 0f;
+        }
 
-        // 3. Drain furnitur langsung dari battery (Watt × jam / 1000 → kWh)
-        float drainKwh = 0f;
+        // 3. Drain furnitur langsung dari battery (Watt × jam simulasi ÷ 1000 → kWh)
+        float drainWh = 0f;
         if (HasPower && FurnitureManager.Instance != null)
-            drainKwh = FurnitureManager.Instance.TotalWattConsumed * deltaSimHours / 1000f;
+        {
+            float currentSimHour = _sunController != null ? _sunController.TimeOfDay : 0f;
+            float activeWatt     = FurnitureManager.Instance.GetActiveWattConsumed(currentSimHour);
+            drainWh              = activeWatt * deltaSimHours / 1000f;
+        }
 
         // Akumulasi total konsumsi energi furnitur
-        if (drainKwh > 0f)
+        if (drainWh > 0f)
         {
-            TotalEnergyConsumed += drainKwh;
+            TotalEnergyConsumed += drainWh;
             OnEnergyConsumedChanged?.Invoke(TotalEnergyConsumed);
         }
 
         // 4. Update charge battery
-        float netDelta   = chargeFromPool - drainKwh;
+        float netDelta   = chargeFromPool - drainWh;
         float prevCharge = CurrentCharge;
         CurrentCharge    = Mathf.Clamp(CurrentCharge + netDelta, 0f, maxCapacity);
 
-        // Tandai bahwa baterai sudah pernah terisi minimal satu kali.
-        // Ini mencegah false-positive "tidak tercukupi" di frame pertama simulasi
-        // saat CurrentCharge masih 0 sebelum solar sempat mengisi.
-        if (CurrentCharge > emptyThreshold)
-            _batteryEverCharged = true;
+        // Catat jika baterai pernah memiliki daya (untuk membedakan "belum terisi" vs "sudah habis")
+        if (HasPower)
+            _powerWasEverSufficient = true;
 
-        // Catat jika daya tidak cukup saat ada furnitur aktif — hanya setelah baterai pernah terisi.
-        if (_batteryEverCharged
+        // Catat jika furnitur pernah aktif selama simulasi (untuk mendeteksi kasus baterai kosong)
+        float currentSimHourForCheck = _sunController != null ? _sunController.TimeOfDay : 0f;
+        if (FurnitureManager.Instance != null
+            && FurnitureManager.Instance.GetActiveWattConsumed(currentSimHourForCheck) > 0f)
+        {
+            _furnitureWasEverActive = true;
+        }
+
+        // Catat jika daya tidak cukup saat ada furnitur aktif —
+        // hanya setelah baterai sempat terisi agar false-positive awal (baterai masih fase pengisian)
+        // tidak ikut ter-flag sebagai kegagalan daya.
+        if (_simElapsedHours >= SufficiencyGracePeriodHours
+            && _powerWasEverSufficient
             && !HasPower
             && FurnitureManager.Instance != null
-            && FurnitureManager.Instance.TotalWattConsumed > 0f)
+            && FurnitureManager.Instance.GetActiveWattConsumed(currentSimHourForCheck) > 0f)
         {
             _powerEverInsufficient = true;
         }
@@ -199,16 +247,26 @@ public class BatteryManager : MonoBehaviour
     // ── Consumption Reset ──────────────────────────────────────────────────
 
     /// <summary>
-    /// Reset total energi yang dikonsumsi ke nol.
+    /// Reset semua state energi ke kondisi awal.
     /// Panggil ini saat simulasi baru dimulai.
     /// </summary>
     public void ResetConsumption()
     {
+        CurrentCharge             = 0f;
+        EnergyPool                = 0f;
         TotalEnergyConsumed       = 0f;
         TotalSolarEnergyGenerated = 0f;
         _powerEverInsufficient    = false;
-        _batteryEverCharged       = false;
+        _powerWasEverSufficient   = false;
+        _furnitureWasEverActive   = false;
+        _simElapsedHours          = 0f;
+
+        // Reset energi kumulatif semua panel agar label kWh mulai dari 0 di tiap simulasi
+        foreach (SolarPanel panel in _registeredPanels)
+            if (panel != null) panel.ResetTotalEnergy();
+
         OnEnergyConsumedChanged?.Invoke(TotalEnergyConsumed);
+        OnChargeChanged?.Invoke(CurrentCharge);
     }
 
     // ── Battery Count ──────────────────────────────────────────────────────

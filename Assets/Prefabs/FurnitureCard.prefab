@@ -706,6 +706,7 @@ MonoBehaviour:
   wattText: {fileID: 1067706694313355176}
   actionButton: {fileID: 3859564164780460026}
   actionButtonText: {fileID: 1067706694313355176}
+  configButton: {fileID: 0}
   hoverOverlay: {fileID: 8462712730855352249}
 --- !u!1 &7756256509749851909
 GameObject:

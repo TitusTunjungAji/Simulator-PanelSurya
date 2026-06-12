@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ed0decf3d10029040a6e91e20a41695b, type: 3}
+  m_Name: SolarEduConfig
+  m_EditorClassIdentifier: Assembly-CSharp::SolarEdu.SolarEduConfig
+  apiUrl: https://manage.solarsteamlab.web.id
+  apiKey: se_fcdfe70dd466a2d4b8971449233b8dc3bc34741d79ac536b
+  actorHomePage: https://manage.solarsteamlab.web.id

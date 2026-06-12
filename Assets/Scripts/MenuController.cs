@@ -1,6 +1,8 @@
+using System.IO;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using SolarEdu;
 
 /// <summary>
 /// Mengontrol tombol-tombol di scene Menu dan navigasi antar tampilan.
@@ -12,6 +14,10 @@ public class MenuController : MonoBehaviour
     [Header("Scene Target")]
     [Tooltip("Nama scene yang dibuka saat menekan Btn_Buat.")]
     [SerializeField] private string simulasiSceneName = "Simulasi";
+
+    [Header("Materi PDF")]
+    [Tooltip("Nama file PDF di dalam folder StreamingAssets (termasuk ekstensi .pdf).")]
+    [SerializeField] private string materiFileName = "Materi.pdf";
 
     [Header("Menu Elements")]
     [Tooltip("Elemen-elemen yang ditampilkan saat di menu utama.")]
@@ -25,6 +31,7 @@ public class MenuController : MonoBehaviour
     [SerializeField] private Button backFromHistoryButton;
 
     // Tombol-tombol menu utama
+    private Button _btnMateri;
     private Button _btnBuat;
     private Button _btnHistory;
     private Button _btnKeluar;
@@ -75,6 +82,10 @@ public class MenuController : MonoBehaviour
             if (backBtn != null) backFromHistoryButton = backBtn.GetComponent<Button>();
         }
 
+        // Auto-find Btn_Materi (langsung di bawah Canvas)
+        Transform materi = canvas.transform.Find("Btn_Materi");
+        if (materi != null) _btnMateri = materi.GetComponent<Button>();
+
         // Auto-find tombol-tombol menu
         Transform container = canvas.transform.Find("ButtonContainer");
         if (container != null)
@@ -93,6 +104,9 @@ public class MenuController : MonoBehaviour
     /// <summary>Hubungkan semua tombol menu via kode agar tidak bergantung pada Inspector.</summary>
     private void WireButtons()
     {
+        if (_btnMateri != null)
+            _btnMateri.onClick.AddListener(OnMateriClicked);
+
         if (_btnBuat != null)
             _btnBuat.onClick.AddListener(OnBuatClicked);
 
@@ -105,10 +119,47 @@ public class MenuController : MonoBehaviour
 
     // ── Public Button Handlers ──────────────────────────────────────────────
 
+    /// <summary>Buka file PDF materi dari folder StreamingAssets menggunakan PDF reader bawaan OS.</summary>
+    public void OnMateriClicked()
+    {
+        string path = Path.Combine(Application.streamingAssetsPath, materiFileName);
+
+        if (!File.Exists(path))
+        {
+            Debug.LogError($"[MenuController] File PDF tidak ditemukan: {path}");
+            return;
+        }
+
+        // "file:///" prefix diperlukan agar browser/OS dapat membuka file lokal
+        Application.OpenURL("file:///" + path.Replace("\\", "/"));
+        Debug.Log($"[MenuController] Membuka materi: {path}");
+
+        // ── SolarEdu Tracking ──
+        if (SolarEduManager.Instance != null)
+        {
+            SolarEduManager.Instance.SendStatement(
+                SolarEduVerb.Mengamati,
+                "solaredu://materi/pdf",
+                "Materi Pembelajaran"
+            );
+        }
+    }
+
     /// <summary>Pindah ke scene simulasi.</summary>
     public void OnBuatClicked()
     {
         Debug.Log($"[MenuController] Memuat scene: {simulasiSceneName}");
+
+        // ── SolarEdu Tracking ──
+        if (SolarEduManager.Instance != null)
+        {
+            SolarEduManager.Instance.SendStatement(
+                SolarEduVerb.Memulai,
+                "solaredu://sesi/simulasi-baru",
+                "Mulai Sesi Simulasi Baru"
+            );
+        }
+
         SceneManager.LoadScene(simulasiSceneName);
     }
 
@@ -128,15 +179,18 @@ public class MenuController : MonoBehaviour
         SetMenuVisible(true);
     }
 
-    /// <summary>Keluar dari aplikasi.</summary>
+    /// <summary>Logout akun aktif lalu kembali ke scene Login.</summary>
     public void OnKeluarClicked()
     {
-        Debug.Log("[MenuController] Keluar aplikasi.");
-#if UNITY_EDITOR
-        UnityEditor.EditorApplication.isPlaying = false;
-#else
-        Application.Quit();
-#endif
+        // Logout SolarEdu (hapus data auto-login)
+        var auth = FindFirstObjectByType<SolarEduAuth>();
+        if (auth != null) auth.Logout();
+
+        // Logout lokal (sistem lama)
+        UserRepository.Logout();
+
+        Debug.Log("[MenuController] Logout, kembali ke Login.");
+        SceneManager.LoadScene("Login");
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────

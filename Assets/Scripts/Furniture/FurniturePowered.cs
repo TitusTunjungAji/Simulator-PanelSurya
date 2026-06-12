@@ -25,6 +25,13 @@ public class FurniturePowered : MonoBehaviour
     // ── Runtime ────────────────────────────────────────────────────────────
     private GameObject _iconRoot;
     private bool _isPowered = false;
+
+    /// <summary>
+    /// Apakah furnitur ini sedang aktif (dalam jam pakainya).
+    /// Default true — sehingga di luar simulasi, ikon tetap mengikuti state baterai.
+    /// </summary>
+    private bool _isFurnitureActive = true;
+
     private Vector3 _iconWorldPos;
 
     // Durasi bounce animation di FurnitureManager — icon dibuat setelah selesai
@@ -100,7 +107,18 @@ public class FurniturePowered : MonoBehaviour
     {
         if (_isPowered == powered) return;
         _isPowered = powered;
-        SetIconVisible(powered);
+        RefreshIconVisibility();
+    }
+
+    /// <summary>
+    /// Dipanggil oleh FurnitureManager setiap frame simulasi.
+    /// Menentukan apakah furnitur ini sedang aktif berdasarkan jam pakainya.
+    /// </summary>
+    public void SetFurnitureActive(bool active)
+    {
+        if (_isFurnitureActive == active) return;
+        _isFurnitureActive = active;
+        RefreshIconVisibility();
     }
 
     // ── Private Helpers ────────────────────────────────────────────────────
@@ -111,7 +129,7 @@ public class FurniturePowered : MonoBehaviour
 
         _iconWorldPos = CalculateIconWorldPosition();
         CreateIcon();
-        SetIconVisible(_isPowered);
+        RefreshIconVisibility();
     }
 
     private void CreateIcon()
@@ -166,6 +184,12 @@ public class FurniturePowered : MonoBehaviour
     {
         if (_iconRoot != null)
             _iconRoot.SetActive(visible);
+    }
+
+    /// <summary>Icon muncul hanya jika baterai ada daya DAN furnitur sedang aktif.</summary>
+    private void RefreshIconVisibility()
+    {
+        SetIconVisible(_isPowered && _isFurnitureActive);
     }
 
     private Sprite LoadSpriteFromAssets()

@@ -27,6 +27,12 @@ public class SolarPanel : MonoBehaviour
 
     const float SecondsPerHour = 3600f;
 
+    /// <summary>Reset energi kumulatif panel ke nol. Dipanggil oleh BatteryManager saat simulasi baru dimulai.</summary>
+    public void ResetTotalEnergy()
+    {
+        TotalEnergy = 0f;
+    }
+
     void Update()
     {
         // Hentikan semua kalkulasi jika simulasi tidak berjalan

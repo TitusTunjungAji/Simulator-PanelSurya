@@ -25,6 +25,11 @@ public class Cable3DTextured : MonoBehaviour
     [SerializeField] bool useBatteryManager = true;
     [SerializeField] SolarPanel solarPanel;
 
+    [Tooltip("Prefab 3D peralatan yang terhubung ke kabel ini. " +
+             "Elektron hanya mengalir jika prefab ini sudah di-place di scene. " +
+             "Kosongkan untuk mengikuti daya solar secara global.")]
+    [SerializeField] GameObject linkedFurniturePrefab;
+
     [Header("Elektron")]
     [Tooltip("Jumlah elektron maksimum dalam pool (bisa aktif bersamaan).")]
     [SerializeField] int electronCount = 15;
@@ -66,6 +71,8 @@ public class Cable3DTextured : MonoBehaviour
     float[] electronProgress;
     float _spawnTimer = 0f;
 
+    SunController _sunController;
+
     // =========================================================
     // Lifecycle
     // =========================================================
@@ -92,6 +99,8 @@ public class Cable3DTextured : MonoBehaviour
             ? cableMaterial
             : CreateFallbackMaterial(Color.gray);
 
+        _sunController = FindFirstObjectByType<SunController>();
+
         BuildSpline();
         BuildMesh();
         CreateElectrons();
@@ -99,13 +108,61 @@ public class Cable3DTextured : MonoBehaviour
 
     void Update()
     {
+        // Elektron tidak muncul sebelum simulasi dijalankan.
+        bool simulationRunning = SimulationManager.Instance != null
+                                 && SimulationManager.Instance.IsSimulationRunning;
+
+        if (!simulationRunning)
+        {
+            UpdateElectrons(false, 0f);
+            return;
+        }
+
         float currentPower = GetCurrentSolarPower();
         UpdateElectrons(currentPower > 0f, currentPower);
     }
 
-    /// <summary>Kembalikan total daya solar saat ini (Watt) sesuai mode yang dipilih.</summary>
+    /// <summary>
+    /// Kembalikan "daya aktif" (Watt) yang menentukan apakah elektron mengalir.
+    /// - Jika linkedFurniturePrefab di-set: cari FurnitureData dengan prefab3D yang sama,
+    ///   lalu cek apakah sudah di-place. Daya solar tidak relevan di sini.
+    /// - Jika linkedFurniturePrefab kosong: ikuti daya solar global.
+    /// </summary>
     float GetCurrentSolarPower()
     {
+        if (linkedFurniturePrefab != null)
+        {
+            var fm = FurnitureManager.Instance;
+            if (fm == null) return 0f;
+
+            // Cari FurnitureData yang prefab3D-nya cocok dengan linkedFurniturePrefab
+            FurnitureData linkedData = null;
+            foreach (var data in fm.GetPlacedFurnitureData())
+            {
+                if (data.prefab3D == linkedFurniturePrefab)
+                {
+                    linkedData = data;
+                    break;
+                }
+            }
+
+            if (linkedData == null) return 0f; // prefab belum di-place
+
+            // Saat simulasi berjalan, hormati jam pemakaian furnitur
+            var sim = SimulationManager.Instance;
+            if (sim == null || !sim.IsSimulationRunning) return 0f;
+            if (_sunController != null)
+            {
+                var (startHour, endHour) = fm.GetUsageHours(linkedData);
+                float currentHour = _sunController.TimeOfDay;
+                if (currentHour < startHour || currentHour >= endHour)
+                    return 0f;
+            }
+
+            return linkedData.wattConsumption > 0f ? linkedData.wattConsumption : 1f;
+        }
+
+        // Mode global: ikuti daya solar
         if (useBatteryManager && BatteryManager.Instance != null)
             return BatteryManager.Instance.CurrentSolarPower;
         if (solarPanel != null)
@@ -350,11 +407,10 @@ public class Cable3DTextured : MonoBehaviour
 
     /// <summary>
     /// Membuat material elektron dengan texture prosedural yang memuat simbol minus (−).
-    /// Menggunakan Unlit agar warna texture tampil persis tanpa lighting/emission menimpa simbol.
+    /// Menggunakan Unlit + ZTest Always agar elektron selalu terlihat di atas mesh kabel.
     /// </summary>
     Material CreateElectronMaterial()
     {
-        // Unlit: warna akhir = persis warna texture, tidak terpengaruh lighting atau emission
         Shader shader = Shader.Find("Universal Render Pipeline/Unlit")
                      ?? Shader.Find("Unlit/Texture")
                      ?? Shader.Find("Universal Render Pipeline/Lit")
@@ -362,13 +418,16 @@ public class Cable3DTextured : MonoBehaviour
 
         var mat = new Material(shader);
 
+        // Render di atas mesh kabel — tanpa depth occlusion
+        mat.renderQueue = 4000;
+        if (mat.HasProperty("_ZWrite")) mat.SetInt("_ZWrite", 0);
+        if (mat.HasProperty("_ZTest"))
+            mat.SetInt("_ZTest", (int)UnityEngine.Rendering.CompareFunction.Always);
+
         Texture2D tex = GenerateSymbolTexture();
 
-        // URP Unlit pakai _BaseMap; Built-in Unlit pakai _MainTex
         if (mat.HasProperty("_BaseMap"))   mat.SetTexture("_BaseMap", tex);
         if (mat.HasProperty("_MainTex"))   mat.SetTexture("_MainTex", tex);
-
-        // BaseColor harus putih agar tidak mengalikan warna texture
         if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
         if (mat.HasProperty("_Color"))     mat.SetColor("_Color", Color.white);
 
@@ -445,7 +504,6 @@ public class Cable3DTextured : MonoBehaviour
             _spawnTimer = 0f;
             return;
         }
-
         // Gerakkan semua elektron yang sedang aktif
         for (int i = 0; i < electrons.Length; i++)
         {

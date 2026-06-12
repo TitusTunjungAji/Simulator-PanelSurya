@@ -18,6 +18,7 @@ public class FurnitureTopDownCardUI : MonoBehaviour
     [SerializeField] private Image iconImage;
 
     private FurnitureData _data;
+    private SunController _sunController;
 
     /// <summary>
     /// Initializes the card with an index and the associated FurnitureData.
@@ -25,6 +26,7 @@ public class FurnitureTopDownCardUI : MonoBehaviour
     public void Init(int index, FurnitureData data)
     {
         _data = data;
+        _sunController = FindFirstObjectByType<SunController>();
 
         if (titleText != null)
             titleText.text = $"#{index} {data.furnitureName}";
@@ -43,8 +45,18 @@ public class FurnitureTopDownCardUI : MonoBehaviour
         bool hasPower = BatteryManager.Instance != null
                         && BatteryManager.Instance.CurrentCharge > 0f;
 
-        statusText.text = hasPower ? "Menyala" : "Mati";
-        statusText.color = hasPower
+        bool inActiveHours = true;
+        if (FurnitureManager.Instance != null && _sunController != null)
+        {
+            var (startHour, endHour) = FurnitureManager.Instance.GetUsageHours(_data);
+            float currentHour = _sunController.TimeOfDay;
+            inActiveHours = currentHour >= startHour && currentHour < endHour;
+        }
+
+        bool isOn = hasPower && inActiveHours;
+
+        statusText.text  = isOn ? "Menyala" : "Mati";
+        statusText.color = isOn
             ? new Color(0.20f, 0.75f, 0.25f, 1f)
             : new Color(0.85f, 0.20f, 0.15f, 1f);
     }

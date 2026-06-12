@@ -15,7 +15,8 @@ public class FurnitureCardUI : MonoBehaviour, IPointerEnterHandler, IPointerExit
     public TextMeshProUGUI wattText;
     public Button actionButton;
     public TextMeshProUGUI actionButtonText;
-    public GameObject hoverOverlay;        // Panel gelap di atas card saat hover
+    public Button configButton;                // Tombol untuk membuka konfigurasi jam aktif
+    public GameObject hoverOverlay;            // Panel gelap di atas card saat hover
 
     // Data furnitur yang diwakili kartu ini
     private FurnitureData data;
@@ -43,6 +44,9 @@ public class FurnitureCardUI : MonoBehaviour, IPointerEnterHandler, IPointerExit
         if (actionButton != null)
             actionButton.onClick.AddListener(OnActionClicked);
 
+        if (configButton != null)
+            configButton.onClick.AddListener(OnConfigClicked);
+
         // Update tampilan awal
         RefreshButtonState();
 
@@ -69,6 +73,25 @@ public class FurnitureCardUI : MonoBehaviour, IPointerEnterHandler, IPointerExit
         RefreshButtonState();
     }
 
+    void OnConfigClicked()
+    {
+        if (data == null) return;
+
+        if (FurnitureManager.Instance != null && !FurnitureManager.Instance.IsPlaced(data))
+        {
+            Debug.Log($"[FurnitureCardUI] {data.furnitureName} belum ditempatkan di rumah. Tambahkan dulu sebelum mengkonfigurasi jam aktif.");
+            return;
+        }
+
+        var panel = FurnitureConfigPanel.Instance
+                    ?? FindFirstObjectByType<FurnitureConfigPanel>(FindObjectsInactive.Include);
+
+        if (panel != null)
+            panel.Open(data);
+        else
+            Debug.LogWarning("[FurnitureCardUI] FurnitureConfigPanel tidak ditemukan di scene.");
+    }
+
     /// Update teks & warna tombol sesuai state (sudah dipasang atau belum)
     void RefreshButtonState()
     {
@@ -88,6 +111,10 @@ public class FurnitureCardUI : MonoBehaviour, IPointerEnterHandler, IPointerExit
             // Hijau untuk tambah
             actionButton.GetComponent<Image>().color = new Color(0.15f, 0.7f, 0.35f);
         }
+
+        // Config button selalu tampil dan selalu interactable
+        if (configButton != null)
+            configButton.gameObject.SetActive(true);
     }
 
     // ── Hover Effects ──────────────────────────────────────────────────────

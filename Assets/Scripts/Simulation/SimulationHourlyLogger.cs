@@ -22,7 +22,6 @@ public class SimulationHourlyLogger : MonoBehaviour
     /// <summary>Kapasitas maksimum baterai (Wh).</summary>
     public float MaxBatteryWh { get; private set; }
 
-    private const float WhPerKwh = 1000f;
     private const float LowBatteryThreshold = 0.3f;
     private const float CriticalBatteryThreshold = 0.05f;
 
@@ -83,8 +82,8 @@ public class SimulationHourlyLogger : MonoBehaviour
         var bm = BatteryManager.Instance;
         if (bm != null)
         {
-            InitialBatteryWh = bm.CurrentCharge * WhPerKwh;
-            MaxBatteryWh = bm.MaxCapacity * WhPerKwh;
+            InitialBatteryWh = bm.CurrentCharge;
+            MaxBatteryWh     = bm.MaxCapacity;
         }
 
         Debug.Log($"[HourlyLogger] Mulai merekam dari JAM {StartHour:00}:00");
@@ -100,9 +99,9 @@ public class SimulationHourlyLogger : MonoBehaviour
         {
             hour = hour,
             solarPowerWatt = bm != null ? bm.CurrentSolarPower : 0f,
-            loadWatt = fm != null ? fm.TotalWattConsumed : 0f,
-            batteryRemainingWh = bm != null ? bm.CurrentCharge * WhPerKwh : 0f,
-            batteryMaxWh = bm != null ? bm.MaxCapacity * WhPerKwh : 0f,
+            loadWatt = fm != null ? fm.GetActiveWattConsumed(hour) : 0f,
+            batteryRemainingWh = bm != null ? bm.CurrentCharge : 0f,
+            batteryMaxWh       = bm != null ? bm.MaxCapacity : 0f,
         };
 
         // Detail beban elektronik — kelompokkan yang sama
@@ -125,7 +124,7 @@ public class SimulationHourlyLogger : MonoBehaviour
             float ratio = bm.ChargeRatio;
 
             if (bm.CurrentCharge <= bm.MaxCapacity * CriticalBatteryThreshold
-                && fm != null && fm.TotalWattConsumed > 0f)
+                && fm != null && fm.GetActiveWattConsumed(hour) > 0f)
             {
                 snapshot.warnings.Add("Kritis! Baterai habis. Energi terkuras, mengalami PEMADAMAN.");
             }

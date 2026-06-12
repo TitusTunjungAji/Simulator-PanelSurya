@@ -35,10 +35,18 @@ public class OrbitCamera : MonoBehaviour
     [HideInInspector]
     public bool freeMode = false;             // WASD hanya aktif saat free mode
 
+    /// <summary>
+    /// Kunci semua input kamera (orbit, zoom, pan, WASD).
+    /// Set true saat simulasi berjalan, false setelah simulasi selesai.
+    /// </summary>
+    [HideInInspector]
+    public bool inputLocked = false;
+
     // ── Internal ──
     private float yaw;       // rotasi horizontal
     private float pitch;     // rotasi vertikal
     private Vector3 panOffset;
+    private float _initialDistance;
 
     // ── Smooth Transition ──
     private bool isTransitioning = false;
@@ -53,6 +61,7 @@ public class OrbitCamera : MonoBehaviour
         yaw   = initialYaw;
         pitch = initialPitch;
         panOffset = Vector3.zero;
+        _initialDistance = distance;
 
         // Kalau belum ada target, buat otomatis di (0,0,0)
         if (target == null)
@@ -74,13 +83,17 @@ public class OrbitCamera : MonoBehaviour
             return;
         }
 
-        HandleRotation();
-        HandleZoom();
-        HandlePan();
+        // Semua input diblokir saat simulasi berjalan
+        if (!inputLocked)
+        {
+            HandleRotation();
+            HandleZoom();
+            HandlePan();
 
-        // WASD hanya aktif saat free mode
-        if (freeMode)
-            HandleWASD();
+            // WASD hanya aktif saat free mode
+            if (freeMode)
+                HandleWASD();
+        }
 
         ApplyTransform();
     }
@@ -173,10 +186,14 @@ public class OrbitCamera : MonoBehaviour
     }
 
     /// <summary>
-    /// Reset kamera ke posisi awal (tengah rumah)
+    /// Reset kamera ke posisi awal — yaw, pitch, distance, dan panOffset dikembalikan ke nilai awal.
     /// </summary>
     public void ResetToOrigin(float duration = 1.2f)
     {
+        yaw      = initialYaw;
+        pitch    = initialPitch;
+        distance = _initialDistance;
+        panOffset = Vector3.zero;
         FocusOnPosition(target.position + targetOffset, duration);
     }
 

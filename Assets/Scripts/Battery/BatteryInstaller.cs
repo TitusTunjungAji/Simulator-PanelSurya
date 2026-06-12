@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using TMPro;
+using SolarEdu;
 
 /// <summary>
 /// Mengatur mode instalasi baterai.
@@ -258,6 +259,16 @@ public class BatteryInstaller : MonoBehaviour
         BatteryManager.Instance?.NotifyBatteryInstalled();
         UpdateButtonText();
         Debug.Log($"[BatteryInstaller] Baterai dipasang di slot {slotIndex + 1}. Total: {InstalledCount}/{maxBatteries}");
+
+        // ── SolarEdu Tracking ──
+        if (SolarEduManager.Instance != null)
+        {
+            SolarEduManager.Instance.SendStatement(
+                SolarEduVerb.Memasang,
+                $"solaredu://baterai/slot-{slotIndex + 1}",
+                $"Baterai #{InstalledCount}"
+            );
+        }
     }
 
     private void DeleteSelectedBattery()
@@ -272,6 +283,16 @@ public class BatteryInstaller : MonoBehaviour
         HideBatteryCard();
         UpdateButtonText();
         Debug.Log($"[BatteryInstaller] Baterai slot {_selectedBatterySlot + 1} dihapus. Sisa: {InstalledCount}/{maxBatteries}");
+
+        // ── SolarEdu Tracking ──
+        if (SolarEduManager.Instance != null)
+        {
+            SolarEduManager.Instance.SendStatement(
+                SolarEduVerb.Mengamati,
+                $"solaredu://baterai/slot-{_selectedBatterySlot + 1}/hapus",
+                "Hapus Baterai"
+            );
+        }
     }
 
     private void SelectBattery(int slotIndex)

@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using SolarEdu;
 
 /// <summary>
 /// Mengontrol state simulasi secara global.
@@ -29,6 +30,9 @@ public class SimulationManager : MonoBehaviour
     [Tooltip("Tombol untuk kembali ke menu utama.")]
     [SerializeField] private Button backToMenuButton;
 
+    [Tooltip("UI elements yang disembunyikan saat simulasi berjalan dan dikembalikan saat simulasi selesai.")]
+    [SerializeField] private GameObject[] simulationHideList;
+
     /// <summary>State publik yang dibaca SolarPanel, SunController, dll.</summary>
     public bool IsSimulationRunning { get; private set; } = false;
 
@@ -42,6 +46,8 @@ public class SimulationManager : MonoBehaviour
     public UnityEvent OnSimulationEnded;
 
     private float _simulationEndHour = 0f;
+    private float _elapsedSimHours = 0f;
+    private bool _inResultsState = false;
     private SunController _sunController;
 
     void Awake()
@@ -147,6 +153,27 @@ public class SimulationManager : MonoBehaviour
             }
         }
 
+        // Auto-find simulationHideList jika belum di-assign via Inspector
+        if (simulationHideList == null || simulationHideList.Length == 0)
+        {
+            var canvas = FindFirstObjectByType<Canvas>();
+            if (canvas != null)
+            {
+                var hideNames = new string[]
+                {
+                    "RoofUI", "FreeModeButton", "RoomButtonContainer",
+                    "ResetViewButton", "Instal buttons", "BtnKembali"
+                };
+                var found = new System.Collections.Generic.List<GameObject>();
+                foreach (var n in hideNames)
+                {
+                    Transform t = canvas.transform.Find(n);
+                    if (t != null) found.Add(t.gameObject);
+                }
+                simulationHideList = found.ToArray();
+            }
+        }
+
         ApplyButtonState();
     }
 
@@ -155,7 +182,8 @@ public class SimulationManager : MonoBehaviour
         if (!IsSimulationRunning) return;
         if (_sunController == null) return;
 
-        if (_sunController.TimeOfDay >= _simulationEndHour)
+        _elapsedSimHours += _sunController.SimulationHoursPerSecond * Time.deltaTime;
+        if (_elapsedSimHours >= SimulationDurationHours)
             StopSimulation();
     }
 
@@ -194,10 +222,11 @@ public class SimulationManager : MonoBehaviour
     /// </summary>
     public void StartSimulation(float startHour, float durationHours)
     {
-        SimulationStartHour    = startHour;
+        SimulationStartHour     = startHour;
         SimulationDurationHours = durationHours;
-        _simulationEndHour     = startHour + durationHours;
-        IsSimulationRunning    = true;
+        _simulationEndHour      = startHour + durationHours;
+        _elapsedSimHours        = 0f;
+        IsSimulationRunning     = true;
 
         if (BatteryManager.Instance != null)
             BatteryManager.Instance.ResetConsumption();
@@ -218,34 +247,109 @@ public class SimulationManager : MonoBehaviour
         if (sunIndicatorPanel != null)
             sunIndicatorPanel.SetActive(true);
 
+        // Sembunyikan semua UI yang tidak relevan saat simulasi berjalan
+        SetSimulationHideList(false);
+
+        // Paksa free mode OFF dan kunci input kamera saat simulasi dimulai
+        var roomFocus = FindFirstObjectByType<RoomFocusManager>();
+        if (roomFocus != null)
+            roomFocus.ForceExitFreeMode();
+
+        var orbitCam = Camera.main != null ? Camera.main.GetComponent<OrbitCamera>() : null;
+        if (orbitCam != null)
+            orbitCam.inputLocked = true;
+
         ApplyButtonState();
         Debug.Log($"[SimulationManager] Simulasi dimulai pukul {startHour:00.00}, selesai pukul {_simulationEndHour:00.00}");
+
+        // ── SolarEdu Tracking ──
+        if (SolarEduManager.Instance != null)
+        {
+            SolarEduManager.Instance.SendStatement(
+                SolarEduVerb.Memulai,
+                "solaredu://simulasi/panel-surya",
+                $"Simulasi ({startHour:0}:00 - {_simulationEndHour:0}:00, {durationHours} jam)"
+            );
+        }
     }
 
     /// <summary>Hentikan simulasi dan reset day cycle.</summary>
     public void StopSimulation()
     {
         IsSimulationRunning = false;
-        ApplyButtonState();
+        _inResultsState = true;
+
+        // Unlock input kamera saat simulasi selesai
+        var orbitCam = Camera.main != null ? Camera.main.GetComponent<OrbitCamera>() : null;
+        if (orbitCam != null)
+            orbitCam.inputLocked = false;
 
         if (_sunController != null) _sunController.SetDayCycleActive(false);
 
-        // Tampilkan kembali Objectives setelah simulasi selesai
-        if (objectivesPanel != null)
-            objectivesPanel.SetActive(true);
-
-        // Sembunyikan Sun Indicator setelah simulasi selesai
+        // Sembunyikan Sun Indicator saat masuk ke state hasil
         if (sunIndicatorPanel != null)
             sunIndicatorPanel.SetActive(false);
 
+        // Slide keluar UI Right — panel hasil akan mengambil alih layar
+        if (uiRightSlider != null)
+            uiRightSlider.SlideOut();
+
+        // simulationHideList dan objectivesPanel sengaja TIDAK dikembalikan di sini;
+        // akan dikembalikan oleh ExitResultsState() setelah panel hasil ditutup.
+
+        ApplyButtonState();
         OnSimulationEnded?.Invoke();
+
+        // ── SolarEdu Tracking ──
+        if (SolarEduManager.Instance != null)
+        {
+            SolarEduManager.Instance.SendStatement(
+                SolarEduVerb.Menyelesaikan,
+                "solaredu://simulasi/panel-surya",
+                $"Simulasi Selesai ({SimulationDurationHours} jam)"
+            );
+        }
+
         Debug.Log("[SimulationManager] Simulasi dihentikan.");
+    }
+
+    /// <summary>
+    /// Dipanggil oleh SimulationResultsUI saat panel hasil ditutup (tombol Lanjutkan).
+    /// Mengembalikan UI ke kondisi sebelum simulasi.
+    /// </summary>
+    public void ExitResultsState()
+    {
+        _inResultsState = false;
+
+        // Tampilkan kembali Objectives
+        if (objectivesPanel != null)
+            objectivesPanel.SetActive(true);
+
+        // Kembalikan UI yang disembunyikan saat simulasi
+        SetSimulationHideList(true);
+
+        ApplyButtonState();
+        Debug.Log("[SimulationManager] State hasil simulasi selesai, UI dikembalikan.");
+    }
+
+    /// <summary>
+    /// Menyembunyikan atau menampilkan kembali semua UI yang terdaftar di simulationHideList.
+    /// </summary>
+    /// <param name="visible">true = tampilkan, false = sembunyikan.</param>
+    private void SetSimulationHideList(bool visible)
+    {
+        if (simulationHideList == null) return;
+        foreach (var obj in simulationHideList)
+        {
+            if (obj != null)
+                obj.SetActive(visible);
+        }
     }
 
     private void ApplyButtonState()
     {
         if (simulationButton != null)
-            simulationButton.gameObject.SetActive(!IsSimulationRunning);
+            simulationButton.gameObject.SetActive(!IsSimulationRunning && !_inResultsState);
     }
 
     /// <summary>Kembali ke scene menu utama (scene index 0).</summary>

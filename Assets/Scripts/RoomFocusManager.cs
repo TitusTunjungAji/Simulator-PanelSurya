@@ -39,12 +39,6 @@ public class RoomFocusManager : MonoBehaviour
     {
         orbitCamera = Camera.main.GetComponent<OrbitCamera>();
 
-        if (freeModeButton != null)
-            freeModeButton.onClick.AddListener(ToggleFreeMode);
-
-        if (resetViewButton != null)
-            resetViewButton.onClick.AddListener(ResetView);
-
         GenerateRoomButtons();
         UpdateFreeModeUI();
     }
@@ -107,6 +101,15 @@ public class RoomFocusManager : MonoBehaviour
 
         UpdateFreeModeUI();
         Debug.Log($"[Room] Free Mode: {(isFreeMode ? "AKTIF" : "NONAKTIF")}");
+    }
+
+    /// <summary>Paksa free mode OFF — dipanggil saat simulasi dimulai.</summary>
+    public void ForceExitFreeMode()
+    {
+        isFreeMode = false;
+        if (orbitCamera != null)
+            orbitCamera.freeMode = false;
+        UpdateFreeModeUI();
     }
 
     private void UpdateFreeModeUI()

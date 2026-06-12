@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
+using SolarEdu;
 
 /// <summary>
 /// Manager singleton yang mengurus semua furnitur yang sudah di-install di rumah.
@@ -26,6 +27,11 @@ public class FurnitureManager : MonoBehaviour
     // Key: FurnitureData, Value: GameObject instance yang sudah di-spawn
     private Dictionary<FurnitureData, GameObject> placedFurniture = new();
 
+    // Key: FurnitureData, Value: (jam mulai, jam selesai) dalam format 0-24
+    private readonly Dictionary<FurnitureData, (float startHour, float endHour)> _usageHours = new();
+
+    private SunController _sunController;
+
     public float TotalWattConsumed { get; private set; } = 0f;
 
     /// <summary>Jumlah furnitur yang saat ini terpasang di rumah.</summary>
@@ -43,6 +49,28 @@ public class FurnitureManager : MonoBehaviour
             return;
         }
         Instance = this;
+    }
+
+    private void Update()
+    {
+        // Update state aktif tiap furnitur hanya saat simulasi berjalan
+        if (SimulationManager.Instance == null || !SimulationManager.Instance.IsSimulationRunning)
+            return;
+
+        var sun = SunController.Instance;
+        if (sun == null) return;
+
+        float currentHour = sun.TimeOfDay;
+
+        foreach (var kvp in placedFurniture)
+        {
+            var (start, end) = GetUsageHours(kvp.Key);
+            bool isActive = currentHour >= start && currentHour < end;
+
+            var fp = kvp.Value != null ? kvp.Value.GetComponent<FurniturePowered>() : null;
+            if (fp != null)
+                fp.SetFurnitureActive(isActive);
+        }
     }
 
     // ── Public API ─────────────────────────────────────────────────────────
@@ -90,6 +118,16 @@ public class FurnitureManager : MonoBehaviour
         PlayPlaceAnimation(instance);
 
         Debug.Log($"[FurnitureManager] {data.furnitureName} ({data.wattConsumption}W) ditambahkan. Total: {TotalWattConsumed}W");
+
+        // ── SolarEdu Tracking ──
+        if (SolarEduManager.Instance != null)
+        {
+            SolarEduManager.Instance.SendStatement(
+                SolarEduVerb.Memasang,
+                $"solaredu://furniture/{data.furnitureName.Replace(" ", "-").ToLower()}",
+                $"{data.furnitureName} ({data.wattConsumption}W)"
+            );
+        }
     }
 
     /// <summary>
@@ -106,6 +144,7 @@ public class FurnitureManager : MonoBehaviour
 
         Destroy(placedFurniture[data]);
         placedFurniture.Remove(data);
+        _usageHours.Remove(data);
 
         TotalWattConsumed -= data.wattConsumption;
         if (TotalWattConsumed < 0) TotalWattConsumed = 0;
@@ -114,11 +153,50 @@ public class FurnitureManager : MonoBehaviour
         OnFurnitureCountChanged?.Invoke(placedFurniture.Count);
 
         Debug.Log($"[FurnitureManager] {data.furnitureName} dihapus. Total: {TotalWattConsumed}W");
+
+        // ── SolarEdu Tracking ──
+        if (SolarEduManager.Instance != null)
+        {
+            SolarEduManager.Instance.SendStatement(
+                SolarEduVerb.Mengamati,
+                $"solaredu://furniture/{data.furnitureName.Replace(" ", "-").ToLower()}/hapus",
+                $"Hapus {data.furnitureName}"
+            );
+        }
     }
 
-    // ── Private Helpers ────────────────────────────────────────────────────
+    // ── Usage Hours API ────────────────────────────────────────────────────
 
-    /// Animasi scale bounce saat furnitur muncul
+    /// <summary>Atur jam aktif furnitur (format 0-24). Dipanggil dari FurnitureConfigPanel.</summary>
+    public void SetUsageHours(FurnitureData data, float startHour, float endHour)
+    {
+        _usageHours[data] = (startHour, endHour);
+        Debug.Log($"[FurnitureManager] {data.furnitureName} aktif pukul {startHour:0.##} - {endHour:0.##}");
+    }
+
+    /// <summary>Ambil jam aktif furnitur. Default 0-24 (sepanjang hari) jika belum dikonfigurasi.</summary>
+    public (float startHour, float endHour) GetUsageHours(FurnitureData data)
+    {
+        return _usageHours.TryGetValue(data, out var hours) ? hours : (0f, 24f);
+    }
+
+    /// <summary>
+    /// Hitung total watt furnitur yang sedang aktif pada jam simulasi tertentu.
+    /// Digunakan oleh BatteryManager untuk menghitung drain per frame.
+    /// </summary>
+    public float GetActiveWattConsumed(float currentSimHour)
+    {
+        float total = 0f;
+        foreach (var kvp in placedFurniture)
+        {
+            var (start, end) = GetUsageHours(kvp.Key);
+            if (currentSimHour >= start && currentSimHour < end)
+                total += kvp.Key.wattConsumption;
+        }
+        return total;
+    }
+
+    // ── Private Helpers ────────────────────────────────────────────────────    /// Animasi scale bounce saat furnitur muncul
     void PlayPlaceAnimation(GameObject obj)
     {
         StartCoroutine(BounceScale(obj));

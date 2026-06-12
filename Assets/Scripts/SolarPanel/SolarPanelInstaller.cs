@@ -5,6 +5,7 @@ using UnityEngine.Events;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using TMPro;
+using SolarEdu;
 
 /// <summary>
 /// Mengatur mode instalasi panel surya.
@@ -349,8 +350,11 @@ public class SolarPanelInstaller : MonoBehaviour
             totalEnergyText.text = $"{pool:F3} kWh";
         }
 
-        // Beban Elektronik: jumlah watt total semua elektronik (nilai konstan)
-        float bebanElektronik = FurnitureManager.Instance != null ? FurnitureManager.Instance.TotalWattConsumed : 0f;
+        // Beban Elektronik: hanya furnitur yang aktif pada jam simulasi saat ini
+        float currentSimHour = sunController != null ? sunController.TimeOfDay : 0f;
+        float bebanElektronik = FurnitureManager.Instance != null
+            ? FurnitureManager.Instance.GetActiveWattConsumed(currentSimHour)
+            : 0f;
         if (bebanElektronikText != null)
             bebanElektronikText.text = $"{bebanElektronik:F1} W";
 
@@ -467,6 +471,12 @@ public class SolarPanelInstaller : MonoBehaviour
         // Rebuild ghost panel dengan prefab baru
         if (ghostPanel != null) Destroy(ghostPanel);
         CreateGhostPanel();
+
+        // Jika sudah berada di roof mode, tampilkan ghost segera —
+        // konsisten dengan perilaku EnterRoofModeTransition (line 654).
+        // Tanpa ini, ghost tetap hidden sampai user hover ke atap.
+        if (isRoofMode && ghostPanel != null)
+            ghostPanel.SetActive(true);
 
         // Ganti semua panel yang sudah terpasang ke tipe baru
         ReplaceAllPlacedPanels();
@@ -1079,6 +1089,16 @@ public class SolarPanelInstaller : MonoBehaviour
         OnPanelCountChanged.Invoke(placedPanels.Count);
         UpdateUI();
         Debug.Log($"[SolarPanel] Panel #{totalPanelCounter} dipasang di {snappedPos}");
+
+        // ── SolarEdu Tracking ──
+        if (SolarEduManager.Instance != null)
+        {
+            SolarEduManager.Instance.SendStatement(
+                SolarEduVerb.Memasang,
+                $"solaredu://panel-surya/panel-{totalPanelCounter}",
+                $"Panel Surya #{totalPanelCounter}"
+            );
+        }
     }
 
     /// <summary>
@@ -1176,6 +1196,16 @@ public class SolarPanelInstaller : MonoBehaviour
         OnPanelCountChanged.Invoke(placedPanels.Count);
         UpdateUI();
         Debug.Log("[SolarPanel] Panel terakhir dihapus");
+
+        // ── SolarEdu Tracking ──
+        if (SolarEduManager.Instance != null)
+        {
+            SolarEduManager.Instance.SendStatement(
+                SolarEduVerb.Mengamati,
+                "solaredu://panel-surya/hapus",
+                "Hapus Panel Surya"
+            );
+        }
     }
 
     // ── Helpers ────────────────────────────────────────────────────────────

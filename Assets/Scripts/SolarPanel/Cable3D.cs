@@ -95,7 +95,30 @@ public class Cable3D : MonoBehaviour
 
     void Update()
     {
+        // Elektron tidak muncul sebelum simulasi dijalankan.
+        bool simulationRunning = SimulationManager.Instance != null
+                                 && SimulationManager.Instance.IsSimulationRunning;
+
+        if (!simulationRunning)
+        {
+            UpdateElectrons(false);
+            return;
+        }
+
         bool isPowered = solarPanel != null && solarPanel.CurrentPower > 0f;
+
+        if (isPowered)
+        {
+            // Elektron hanya mengalir ketika ada furnitur yang sedang aktif mengonsumsi daya.
+            bool hasFurnitureActive = false;
+            if (FurnitureManager.Instance != null && SunController.Instance != null)
+            {
+                float currentHour = SunController.Instance.TimeOfDay;
+                hasFurnitureActive = FurnitureManager.Instance.GetActiveWattConsumed(currentHour) > 0f;
+            }
+            isPowered = hasFurnitureActive;
+        }
+
         UpdateElectrons(isPowered);
     }
 

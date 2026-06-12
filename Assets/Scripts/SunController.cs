@@ -4,6 +4,8 @@ using TMPro;
 
 public class SunController : MonoBehaviour
 {
+    public static SunController Instance { get; private set; }
+
     [Range(0, 24)]
     public float timeOfDay = 12f;
 
@@ -19,6 +21,16 @@ public class SunController : MonoBehaviour
     Light sun;
 
     const float FullDay = 24f;
+
+    void Awake()
+    {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+        Instance = this;
+    }
 
     void Start()
     {
