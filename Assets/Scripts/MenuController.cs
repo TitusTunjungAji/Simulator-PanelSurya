@@ -19,6 +19,10 @@ public class MenuController : MonoBehaviour
     [Tooltip("Nama file PDF di dalam folder StreamingAssets (termasuk ekstensi .pdf).")]
     [SerializeField] private string materiFileName = "Materi.pdf";
 
+    [Header("Petunjuk PDF")]
+    [Tooltip("Nama file PDF petunjuk di dalam folder StreamingAssets (termasuk ekstensi .pdf).")]
+    [SerializeField] private string petunjukFileName = "Petunjuk.pdf";
+
     [Header("Menu Elements")]
     [Tooltip("Elemen-elemen yang ditampilkan saat di menu utama.")]
     [SerializeField] private GameObject[] menuElements;
@@ -32,6 +36,7 @@ public class MenuController : MonoBehaviour
 
     // Tombol-tombol menu utama
     private Button _btnMateri;
+    private Button _btnPetunjuk;
     private Button _btnBuat;
     private Button _btnHistory;
     private Button _btnKeluar;
@@ -82,14 +87,16 @@ public class MenuController : MonoBehaviour
             if (backBtn != null) backFromHistoryButton = backBtn.GetComponent<Button>();
         }
 
-        // Auto-find Btn_Materi (langsung di bawah Canvas)
-        Transform materi = canvas.transform.Find("Btn_Materi");
-        if (materi != null) _btnMateri = materi.GetComponent<Button>();
-
-        // Auto-find tombol-tombol menu
+        // Auto-find tombol-tombol menu (semuanya ada di dalam ButtonContainer)
         Transform container = canvas.transform.Find("ButtonContainer");
         if (container != null)
         {
+            Transform materi = container.Find("Btn_Materi");
+            if (materi != null) _btnMateri = materi.GetComponent<Button>();
+
+            Transform petunjuk = container.Find("Btn_HELP");
+            if (petunjuk != null) _btnPetunjuk = petunjuk.GetComponent<Button>();
+
             Transform buat = container.Find("Btn_Buat");
             if (buat != null) _btnBuat = buat.GetComponent<Button>();
 
@@ -107,6 +114,9 @@ public class MenuController : MonoBehaviour
         if (_btnMateri != null)
             _btnMateri.onClick.AddListener(OnMateriClicked);
 
+        if (_btnPetunjuk != null)
+            _btnPetunjuk.onClick.AddListener(OnPetunjukClicked);
+
         if (_btnBuat != null)
             _btnBuat.onClick.AddListener(OnBuatClicked);
 
@@ -119,20 +129,14 @@ public class MenuController : MonoBehaviour
 
     // ── Public Button Handlers ──────────────────────────────────────────────
 
-    /// <summary>Buka file PDF materi dari folder StreamingAssets menggunakan PDF reader bawaan OS.</summary>
+    /// <summary>Buka file PDF materi di DALAM GAME.</summary>
     public void OnMateriClicked()
     {
-        string path = Path.Combine(Application.streamingAssetsPath, materiFileName);
-
-        if (!File.Exists(path))
+        if (PDFViewerManager.Instance != null)
         {
-            Debug.LogError($"[MenuController] File PDF tidak ditemukan: {path}");
-            return;
+            // Panggil dokumen dengan ID "Materi"
+            PDFViewerManager.Instance.OpenPDF("Materi");
         }
-
-        // "file:///" prefix diperlukan agar browser/OS dapat membuka file lokal
-        Application.OpenURL("file:///" + path.Replace("\\", "/"));
-        Debug.Log($"[MenuController] Membuka materi: {path}");
 
         // ── SolarEdu Tracking ──
         if (SolarEduManager.Instance != null)
@@ -144,6 +148,27 @@ public class MenuController : MonoBehaviour
             );
         }
     }
+
+    /// <summary>Buka file PDF petunjuk di DALAM GAME.</summary>
+    public void OnPetunjukClicked()
+    {
+        if (PDFViewerManager.Instance != null)
+        {
+            // Panggil dokumen dengan ID "Petunjuk"
+            PDFViewerManager.Instance.OpenPDF("Petunjuk");
+        }
+
+        // ── SolarEdu Tracking ──
+        if (SolarEduManager.Instance != null)
+        {
+            SolarEduManager.Instance.SendStatement(
+                SolarEduVerb.Mengamati,
+                "solaredu://materi/petunjuk",
+                "Petunjuk Penggunaan"
+            );
+        }
+    }
+
 
     /// <summary>Pindah ke scene simulasi.</summary>
     public void OnBuatClicked()

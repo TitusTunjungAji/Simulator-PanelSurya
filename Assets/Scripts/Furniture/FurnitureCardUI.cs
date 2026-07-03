@@ -13,10 +13,22 @@ public class FurnitureCardUI : MonoBehaviour, IPointerEnterHandler, IPointerExit
     public Image iconImage;
     public TextMeshProUGUI nameText;
     public TextMeshProUGUI wattText;
-    public Button actionButton;
-    public TextMeshProUGUI actionButtonText;
-    public Button configButton;                // Tombol untuk membuka konfigurasi jam aktif
-    public GameObject hoverOverlay;            // Panel gelap di atas card saat hover
+
+    [Header("Button Setup")]
+    [Tooltip("Tombol besar hijau saat furnitur belum dipasang")]
+    public Button tambahBtn;
+
+    [Tooltip("Wadah yang berisi tombol Konfigurasi dan Hapus saat furnitur sudah dipasang")]
+    public GameObject placedButtonsContainer;
+
+    [Tooltip("Tombol biru untuk konfigurasi di dalam container")]
+    public Button configButton;
+
+    [Tooltip("Tombol merah untuk hapus di dalam container")]
+    public Button deleteBtn;
+
+    [Header("Hover Overlay")]
+    public GameObject hoverOverlay; // Panel gelap di atas card saat hover
 
     // Data furnitur yang diwakili kartu ini
     private FurnitureData data;
@@ -26,7 +38,7 @@ public class FurnitureCardUI : MonoBehaviour, IPointerEnterHandler, IPointerExit
     {
         data = furnitureData;
 
-        // Isi konten
+        // Isi konten teks dan gambar
         if (iconImage != null && data.icon != null)
             iconImage.sprite = data.icon;
 
@@ -40,48 +52,62 @@ public class FurnitureCardUI : MonoBehaviour, IPointerEnterHandler, IPointerExit
         if (hoverOverlay != null)
             hoverOverlay.SetActive(false);
 
-        // Sambungkan tombol
-        if (actionButton != null)
-            actionButton.onClick.AddListener(OnActionClicked);
+        // Sambungkan semua tombol
+        if (tambahBtn != null)
+            tambahBtn.onClick.AddListener(OnTambahClicked);
+
+        if (deleteBtn != null)
+            deleteBtn.onClick.AddListener(OnDeleteClicked);
 
         if (configButton != null)
             configButton.onClick.AddListener(OnConfigClicked);
 
-        // Update tampilan awal
+        // Update tampilan awal tombol
         RefreshButtonState();
 
-        // Dengarkan perubahan state dari FurnitureManager
+        // Dengarkan perubahan state dari sistem
         if (FurnitureManager.Instance != null)
             FurnitureManager.Instance.OnPowerChanged.AddListener(_ => RefreshButtonState());
     }
 
     // ── Button Logic ───────────────────────────────────────────────────────
 
-    void OnActionClicked()
+    void OnTambahClicked()
     {
         if (FurnitureManager.Instance == null) return;
 
-        if (FurnitureManager.Instance.IsPlaced(data))
-        {
-            FurnitureManager.Instance.RemoveFurniture(data);
-        }
-        else
-        {
-            FurnitureManager.Instance.AddFurniture(data);
-        }
+        // 1. Tambahkan furnitur
+        FurnitureManager.Instance.AddFurniture(data);
 
+        // 2. Perbarui struktur tombol (hilangkan Tambah, munculkan Konfigurasi & Hapus)
+        RefreshButtonState();
+
+        // 3. Langsung buka panel konfigurasi secara otomatis!
+        OpenConfigPanel();
+    }
+
+    void OnDeleteClicked()
+    {
+        if (FurnitureManager.Instance == null) return;
+
+        // Hapus furnitur dari sistem
+        FurnitureManager.Instance.RemoveFurniture(data);
+
+        // Kembalikan ke tampilan tombol Tambah
         RefreshButtonState();
     }
 
     void OnConfigClicked()
     {
-        if (data == null) return;
+        OpenConfigPanel();
+    }
 
-        if (FurnitureManager.Instance != null && !FurnitureManager.Instance.IsPlaced(data))
-        {
-            Debug.Log($"[FurnitureCardUI] {data.furnitureName} belum ditempatkan di rumah. Tambahkan dulu sebelum mengkonfigurasi jam aktif.");
-            return;
-        }
+    /// <summary>
+    /// Fungsi helper untuk membuka panel konfigurasi
+    /// </summary>
+    private void OpenConfigPanel()
+    {
+        if (data == null) return;
 
         var panel = FurnitureConfigPanel.Instance
                     ?? FindFirstObjectByType<FurnitureConfigPanel>(FindObjectsInactive.Include);
@@ -92,29 +118,19 @@ public class FurnitureCardUI : MonoBehaviour, IPointerEnterHandler, IPointerExit
             Debug.LogWarning("[FurnitureCardUI] FurnitureConfigPanel tidak ditemukan di scene.");
     }
 
-    /// Update teks & warna tombol sesuai state (sudah dipasang atau belum)
+    /// <summary>
+    /// Mengatur visibilitas tombol berdasarkan status furnitur di FurnitureManager
+    /// </summary>
     void RefreshButtonState()
     {
-        if (FurnitureManager.Instance == null || actionButtonText == null) return;
+        if (FurnitureManager.Instance == null) return;
 
         bool alreadyPlaced = FurnitureManager.Instance.IsPlaced(data);
 
-        if (alreadyPlaced)
-        {
-            actionButtonText.text = "✕ Hapus";
-            // Merah untuk hapus
-            actionButton.GetComponent<Image>().color = new Color(0.85f, 0.2f, 0.2f);
-        }
-        else
-        {
-            actionButtonText.text = "＋ Masukan ke Rumah";
-            // Hijau untuk tambah
-            actionButton.GetComponent<Image>().color = new Color(0.15f, 0.7f, 0.35f);
-        }
-
-        // Config button selalu tampil dan selalu interactable
-        if (configButton != null)
-            configButton.gameObject.SetActive(true);
+        // Langsung hide/unhide tombolnya satu per satu
+        if (tambahBtn != null) tambahBtn.gameObject.SetActive(!alreadyPlaced);
+        if (configButton != null) configButton.gameObject.SetActive(alreadyPlaced);
+        if (deleteBtn != null) deleteBtn.gameObject.SetActive(alreadyPlaced);
     }
 
     // ── Hover Effects ──────────────────────────────────────────────────────
@@ -123,7 +139,6 @@ public class FurnitureCardUI : MonoBehaviour, IPointerEnterHandler, IPointerExit
         if (hoverOverlay != null)
             hoverOverlay.SetActive(true);
 
-        // Scale up sedikit (pulse effect)
         transform.localScale = Vector3.one * 1.03f;
     }
 

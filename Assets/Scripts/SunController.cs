@@ -116,7 +116,11 @@ public class SunController : MonoBehaviour
     /// Berapa jam simulasi per detik real-time.
     /// Dengan dayDuration=24, hasilnya 1.0 (1 jam simulasi = 1 detik real).
     /// </summary>
-    public float SimulationHoursPerSecond => FullDay / dayDuration;
+    public float SimulationHoursPerSecond
+    {
+        get { return FullDay / dayDuration; }
+        set { dayDuration = FullDay / value; }
+    }
 
     /// <summary>Set waktu hari secara programatik (0–24).</summary>
     public void SetTime(float time)
@@ -154,5 +158,12 @@ public class SunController : MonoBehaviour
         int hours   = Mathf.FloorToInt(timeOfDay) % 24;
         int minutes = Mathf.FloorToInt((timeOfDay % 1f) * 60f);
         timeLabel.text = $"{hours:00}:{minutes:00}";
+    }
+    void OnDestroy()
+    {
+        if (Instance == this)
+        {
+            Instance = null;
+        }
     }
 }

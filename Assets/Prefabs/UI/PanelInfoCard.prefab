@@ -68,8 +68,8 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
-  m_Type: 0
+  m_Sprite: {fileID: 21300000, guid: f42be739de80bac42b0f26604e906533, type: 3}
+  m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -90,6 +90,7 @@ GameObject:
   - component: {fileID: 1971637101354588942}
   - component: {fileID: 1595791907485133345}
   - component: {fileID: 824566290164836391}
+  - component: {fileID: 6286515798760328988}
   m_Layer: 0
   m_Name: CloseButton
   m_TagString: Untagged
@@ -199,6 +200,20 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &6286515798760328988
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2177394081531380376}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6fe21ff22d915de4d9864bbdd8842224, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UIGradient
+  colorTop: {r: 0.6981132, g: 0.6981132, b: 0.6981132, a: 1}
+  colorBottom: {r: 0.06415099, g: 0.06415099, b: 0.06415099, a: 1}
 --- !u!1 &3365113793910552575
 GameObject:
   m_ObjectHideFlags: 0
@@ -349,6 +364,7 @@ GameObject:
   - component: {fileID: 2841485108796499071}
   - component: {fileID: 4564714579387539617}
   - component: {fileID: 5589964815922990579}
+  - component: {fileID: 5161469363549064134}
   m_Layer: 0
   m_Name: DeleteButton
   m_TagString: Untagged
@@ -435,7 +451,7 @@ MonoBehaviour:
     m_SelectOnRight: {fileID: 0}
   m_Transition: 1
   m_Colors:
-    m_NormalColor: {r: 0.75, g: 0.2, b: 0.2, a: 1}
+    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
     m_HighlightedColor: {r: 0.9, g: 0.3, b: 0.3, a: 1}
     m_PressedColor: {r: 0.55, g: 0.1, b: 0.1, a: 1}
     m_SelectedColor: {r: 0.75, g: 0.2, b: 0.2, a: 1}
@@ -458,6 +474,20 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &5161469363549064134
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3612323169423921814}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6fe21ff22d915de4d9864bbdd8842224, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UIGradient
+  colorTop: {r: 0.7490196, g: 0.20000002, b: 0.20000002, a: 1}
+  colorBottom: {r: 0.4490565, g: 0, b: 0, a: 1}
 --- !u!1 &6199067516204379243
 GameObject:
   m_ObjectHideFlags: 0

@@ -82,8 +82,9 @@ public class SimulationHourlyLogger : MonoBehaviour
         var bm = BatteryManager.Instance;
         if (bm != null)
         {
-            InitialBatteryWh = bm.CurrentCharge;
-            MaxBatteryWh     = bm.MaxCapacity;
+            // PERBAIKAN: Kalikan 1000 agar dari kWh menjadi Wh
+            InitialBatteryWh = bm.CurrentCharge * 1000f;
+            MaxBatteryWh = bm.MaxCapacity * 1000f;
         }
 
         Debug.Log($"[HourlyLogger] Mulai merekam dari JAM {StartHour:00}:00");
@@ -100,8 +101,10 @@ public class SimulationHourlyLogger : MonoBehaviour
             hour = hour,
             solarPowerWatt = bm != null ? bm.CurrentSolarPower : 0f,
             loadWatt = fm != null ? fm.GetActiveWattConsumed(hour) : 0f,
-            batteryRemainingWh = bm != null ? bm.CurrentCharge : 0f,
-            batteryMaxWh       = bm != null ? bm.MaxCapacity : 0f,
+
+            // PERBAIKAN: Kalikan 1000 agar dari kWh menjadi Wh saat dicatat
+            batteryRemainingWh = bm != null ? bm.CurrentCharge * 1000f : 0f,
+            batteryMaxWh = bm != null ? bm.MaxCapacity * 1000f : 0f,
         };
 
         // Detail beban elektronik — kelompokkan yang sama

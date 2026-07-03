@@ -36,7 +36,15 @@ public class FurnitureConfigPanel : MonoBehaviour
     // ── Lifecycle ──────────────────────────────────────────────────────────
 
     private bool _initialized = false;
-
+    private void OnDestroy()
+    {
+        // Bersihkan variabel statik saat scene dihancurkan (kembali ke menu)
+        // agar di simulasi berikutnya tidak terjadi "bunuh diri" otomatis.
+        if (Instance == this)
+        {
+            Instance = null;
+        }
+    }
     private void Awake()
     {
         if (Instance != null && Instance != this)

@@ -310,7 +310,7 @@ public class SolarPanelInstaller : MonoBehaviour
         if (toggleButtonText == null) return;
 
         bool simulationRunning = SimulationManager.Instance != null && SimulationManager.Instance.IsSimulationRunning;
-        toggleButtonText.text = simulationRunning ? "Lihat Atap" : "Instal Panel Surya";
+        toggleButtonText.text = simulationRunning ? "Lihat Atap" : "Pasang Panel Surya";
     }
 
     /// <summary>
@@ -435,6 +435,8 @@ public class SolarPanelInstaller : MonoBehaviour
             if (savedOrbitTarget != null) orbitCamera.target = savedOrbitTarget;
             orbitCamera.distance     = savedOrbitDistance;
             orbitCamera.targetOffset = savedOrbitOffset;
+            orbitCamera.initialPitch = savedOrbitPitch;  // restore agar ResetToOrigin() pakai sudut home
+            orbitCamera.initialYaw   = savedOrbitYaw;
 
             var bi = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
             typeof(OrbitCamera).GetField("yaw",       bi)?.SetValue(orbitCamera, savedOrbitYaw);

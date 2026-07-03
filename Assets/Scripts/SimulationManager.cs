@@ -220,13 +220,32 @@ public class SimulationManager : MonoBehaviour
     /// <summary>
     /// Dipanggil oleh SimulationConfigPanel saat user menekan "Mulai".
     /// </summary>
+    /// <summary>
+    /// Dipanggil oleh SimulationConfigPanel saat user menekan "Mulai".
+    /// </summary>
     public void StartSimulation(float startHour, float durationHours)
     {
-        SimulationStartHour     = startHour;
+        SimulationStartHour = startHour;
         SimulationDurationHours = durationHours;
-        _simulationEndHour      = startHour + durationHours;
-        _elapsedSimHours        = 0f;
-        IsSimulationRunning     = true;
+        _simulationEndHour = startHour + durationHours;
+        _elapsedSimHours = 0f;
+        IsSimulationRunning = true;
+
+        // ── BARU: Mengatur kecepatan Day Cycle berdasarkan durasi simulasi ──
+        if (_sunController != null)
+        {
+            if (durationHours < 6f)
+            {
+                // 2 detik real-world = 1 jam in-game (Lebih lambat agar tidak terlalu cepat selesai)
+                _sunController.SimulationHoursPerSecond = 0.25f;
+            }
+            else
+            {
+                // 1 detik real-world = 1 jam in-game (Kecepatan normal)
+                _sunController.SimulationHoursPerSecond = 0.5f;
+            }
+        }
+        // ────────────────────────────────────────────────────────────────────
 
         if (BatteryManager.Instance != null)
             BatteryManager.Instance.ResetConsumption();
@@ -250,17 +269,36 @@ public class SimulationManager : MonoBehaviour
         // Sembunyikan semua UI yang tidak relevan saat simulasi berjalan
         SetSimulationHideList(false);
 
-        // Paksa free mode OFF dan kunci input kamera saat simulasi dimulai
+        // Paksa keluar dari semua mode instalasi yang sedang aktif
+        if (BatteryInstaller.Instance != null && BatteryInstaller.Instance.IsInstallMode)
+            BatteryInstaller.Instance.ForceExitMode();
+
+        if (SolarPanelInstaller.Instance != null && SolarPanelInstaller.Instance.IsRoofMode)
+            SolarPanelInstaller.Instance.ForceExitMode();
+
+        if (FurnitureInstaller.Instance != null && FurnitureInstaller.Instance.IsFurnitureMode)
+            FurnitureInstaller.Instance.ForceExitMode();
+
+        // Tutup FurnitureConfigPanel jika masih terbuka
+        var furnitureConfigPanel = FurnitureConfigPanel.Instance
+            ?? FindFirstObjectByType<FurnitureConfigPanel>(FindObjectsInactive.Include);
+        if (furnitureConfigPanel != null && furnitureConfigPanel.gameObject.activeSelf)
+            furnitureConfigPanel.gameObject.SetActive(false);
+
+        // Aktifkan free mode agar player bisa jalan bebas selama simulasi
         var roomFocus = FindFirstObjectByType<RoomFocusManager>();
         if (roomFocus != null)
-            roomFocus.ForceExitFreeMode();
+            roomFocus.ForceEnterFreeMode();
 
         var orbitCam = Camera.main != null ? Camera.main.GetComponent<OrbitCamera>() : null;
         if (orbitCam != null)
-            orbitCam.inputLocked = true;
+        {
+            orbitCam.enabled = true;
+            orbitCam.ResetToOrigin();
+        }
 
         ApplyButtonState();
-        Debug.Log($"[SimulationManager] Simulasi dimulai pukul {startHour:00.00}, selesai pukul {_simulationEndHour:00.00}");
+        Debug.Log($"[SimulationManager] Simulasi dimulai pukul {startHour:00.00}, selesai pukul {_simulationEndHour:00.00} dengan kecepatan {_sunController?.SimulationHoursPerSecond} jam/detik");
 
         // ── SolarEdu Tracking ──
         if (SolarEduManager.Instance != null)
@@ -279,10 +317,15 @@ public class SimulationManager : MonoBehaviour
         IsSimulationRunning = false;
         _inResultsState = true;
 
-        // Unlock input kamera saat simulasi selesai
+        // Nonaktifkan free mode dan aktifkan kembali OrbitCamera saat simulasi selesai
+        var roomFocusOnStop = FindFirstObjectByType<RoomFocusManager>();
+        if (roomFocusOnStop != null)
+            roomFocusOnStop.ForceExitFreeMode();
+
+        // Aktifkan kembali OrbitCamera jika sempat di-disable
         var orbitCam = Camera.main != null ? Camera.main.GetComponent<OrbitCamera>() : null;
         if (orbitCam != null)
-            orbitCam.inputLocked = false;
+            orbitCam.enabled = true;
 
         if (_sunController != null) _sunController.SetDayCycleActive(false);
 
@@ -357,4 +400,14 @@ public class SimulationManager : MonoBehaviour
     {
         SceneManager.LoadScene(0);
     }
+
+    void OnDestroy()
+    {
+        // Bersihkan memori singleton saat pindah scene
+        if (Instance == this)
+        {
+            Instance = null;
+        }
+    }
 }
+

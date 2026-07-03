@@ -18,6 +18,7 @@ public class SolarPanelTypeCardUI : MonoBehaviour, IPointerEnterHandler, IPointe
     public TextMeshProUGUI selectButtonText;
     public GameObject hoverOverlay;
     public Image cardBackground;
+    public Image buttonColor;
 
     private SolarPanelData data;
     private SolarPanelCatalogUI catalog;
@@ -68,13 +69,13 @@ public class SolarPanelTypeCardUI : MonoBehaviour, IPointerEnterHandler, IPointe
     {
         GameObject outlineTarget = cardBackground != null ? cardBackground.gameObject : gameObject;
 
-        cardOutline = outlineTarget.GetComponent<Outline>();
-        if (cardOutline == null)
-            cardOutline = outlineTarget.AddComponent<Outline>();
+        //cardOutline = outlineTarget.GetComponent<Outline>();
+        //if (cardOutline == null)
+        //    cardOutline = outlineTarget.AddComponent<Outline>();
 
-        cardOutline.effectColor = OutlineColor;
-        cardOutline.effectDistance = new Vector2(2f, 2f);
-        cardOutline.useGraphicAlpha = false;
+        //cardOutline.effectColor = OutlineColor;
+        //cardOutline.effectDistance = new Vector2(2f, 2f);
+        //cardOutline.useGraphicAlpha = false;
     }
 
     /// <summary>
@@ -94,7 +95,13 @@ public class SolarPanelTypeCardUI : MonoBehaviour, IPointerEnterHandler, IPointe
         isSelected = selected;
 
         if (selectButtonText != null)
+        {
+            if (buttonColor != null)
+            {
+                buttonColor.color = isSelected ? new Color(0.15f, 0.7f, 0.35f, 1f) : new Color(0.6980392f, 0.1490196f, 0.1553267f, 1f);
+            }
             selectButtonText.text = isSelected ? "Terpilih" : "Pilih";
+        }
 
         if (selectButton != null)
         {
@@ -103,8 +110,8 @@ public class SolarPanelTypeCardUI : MonoBehaviour, IPointerEnterHandler, IPointe
                 btnImage.color = isSelected ? SelectedButtonColor : DefaultButtonColor;
         }
 
-        if (cardBackground != null)
-            cardBackground.color = isSelected ? SelectedColor : DefaultColor;
+        //if (cardBackground != null)
+        //    cardBackground.color = isSelected ? SelectedColor : DefaultColor;
     }
 
     public void OnPointerEnter(PointerEventData eventData)

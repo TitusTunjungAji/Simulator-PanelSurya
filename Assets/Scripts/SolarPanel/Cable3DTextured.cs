@@ -124,9 +124,6 @@ public class Cable3DTextured : MonoBehaviour
 
     /// <summary>
     /// Kembalikan "daya aktif" (Watt) yang menentukan apakah elektron mengalir.
-    /// - Jika linkedFurniturePrefab di-set: cari FurnitureData dengan prefab3D yang sama,
-    ///   lalu cek apakah sudah di-place. Daya solar tidak relevan di sini.
-    /// - Jika linkedFurniturePrefab kosong: ikuti daya solar global.
     /// </summary>
     float GetCurrentSolarPower()
     {
@@ -135,7 +132,7 @@ public class Cable3DTextured : MonoBehaviour
             var fm = FurnitureManager.Instance;
             if (fm == null) return 0f;
 
-            // Cari FurnitureData yang prefab3D-nya cocok dengan linkedFurniturePrefab
+            // 1. Cari FurnitureData yang prefab3D-nya cocok
             FurnitureData linkedData = null;
             foreach (var data in fm.GetPlacedFurnitureData())
             {
@@ -146,27 +143,48 @@ public class Cable3DTextured : MonoBehaviour
                 }
             }
 
-            if (linkedData == null) return 0f; // prefab belum di-place
+            if (linkedData == null) return 0f; // Alat belum dipasang di scene
 
-            // Saat simulasi berjalan, hormati jam pemakaian furnitur
+            // 2. CEK PEMADAMAN LISTRIK
+            // Jika baterai kosong / tidak ada listrik, alat otomatis mati!
+            if (BatteryManager.Instance != null && !BatteryManager.Instance.HasPower)
+            {
+                return 0f;
+            }
+
+            // 3. CEK JADWAL JAM PEMAKAIAN
             var sim = SimulationManager.Instance;
-            if (sim == null || !sim.IsSimulationRunning) return 0f;
-            if (_sunController != null)
+            if (sim != null && sim.IsSimulationRunning && _sunController != null)
             {
                 var (startHour, endHour) = fm.GetUsageHours(linkedData);
                 float currentHour = _sunController.TimeOfDay;
-                if (currentHour < startHour || currentHour >= endHour)
-                    return 0f;
+
+                bool isTimeActive = false;
+                if (startHour <= endHour)
+                {
+                    // Jadwal normal (misal 06:00 - 18:00)
+                    isTimeActive = (currentHour >= startHour && currentHour < endHour);
+                }
+                else
+                {
+                    // Jadwal begadang/overnight (misal 18:00 - 06:00)
+                    isTimeActive = (currentHour >= startHour || currentHour < endHour);
+                }
+
+                if (!isTimeActive) return 0f; // Di luar jam nyala, matikan elektron
             }
 
+            // Jika alat dipasang, ada listrik, dan sedang jam nyala -> alirkan elektron!
             return linkedData.wattConsumption > 0f ? linkedData.wattConsumption : 1f;
         }
 
-        // Mode global: ikuti daya solar
+        // Mode global: ikuti daya solar (misal: kabel dari panel surya ke baterai)
         if (useBatteryManager && BatteryManager.Instance != null)
             return BatteryManager.Instance.CurrentSolarPower;
+
         if (solarPanel != null)
             return solarPanel.CurrentPower;
+
         return 0f;
     }
 
@@ -497,14 +515,8 @@ public class Cable3DTextured : MonoBehaviour
 
         Camera cam = Camera.main;
 
-        if (!isPowered)
-        {
-            for (int i = 0; i < electrons.Length; i++)
-                if (electrons[i] != null) electrons[i].SetActive(false);
-            _spawnTimer = 0f;
-            return;
-        }
-        // Gerakkan semua elektron yang sedang aktif
+        // 1. SELALU GERAKKAN elektron yang sedang aktif. 
+        // (Walaupun mati listrik, biarkan elektron yang sudah terlanjur jalan sampai ke ujung kabel)
         for (int i = 0; i < electrons.Length; i++)
         {
             if (electrons[i] == null || !electrons[i].activeSelf) continue;
@@ -513,7 +525,7 @@ public class Cable3DTextured : MonoBehaviour
 
             if (electronProgress[i] >= 1f)
             {
-                electrons[i].SetActive(false); // kembalikan ke pool
+                electrons[i].SetActive(false); // Kembalikan ke pool saat sampai di ujung
                 continue;
             }
 
@@ -526,15 +538,24 @@ public class Cable3DTextured : MonoBehaviour
             }
         }
 
-        // Spawn interval: semakin besar power → interval makin pendek → elektron lebih sering muncul
-        float normalizedPower = Mathf.Clamp01(currentPower / Mathf.Max(1f, maxReferencePower));
-        float spawnInterval   = Mathf.Lerp(maxSpawnInterval, minSpawnInterval, normalizedPower);
-
-        _spawnTimer += Time.deltaTime;
-        if (_spawnTimer >= spawnInterval)
+        // 2. KERAN SPAWN (Hanya buka jika sedang isPowered / ada listrik)
+        if (isPowered && currentPower > 0f)
         {
+            // Spawn interval: semakin besar power → interval makin pendek → elektron lebih sering muncul
+            float normalizedPower = Mathf.Clamp01(currentPower / Mathf.Max(1f, maxReferencePower));
+            float spawnInterval = Mathf.Lerp(maxSpawnInterval, minSpawnInterval, normalizedPower);
+
+            _spawnTimer += Time.deltaTime;
+            if (_spawnTimer >= spawnInterval)
+            {
+                _spawnTimer = 0f;
+                SpawnElectron();
+            }
+        }
+        else
+        {
+            // Jika mati, reset timer agar saat nyala lagi keluarnya rapi
             _spawnTimer = 0f;
-            SpawnElectron();
         }
     }
 

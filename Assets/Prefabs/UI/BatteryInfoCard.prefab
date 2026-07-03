@@ -205,8 +205,8 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
-  m_Type: 0
+  m_Sprite: {fileID: 21300000, guid: f42be739de80bac42b0f26604e906533, type: 3}
+  m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -227,6 +227,7 @@ GameObject:
   - component: {fileID: 3691439484304970287}
   - component: {fileID: 4398065343164730124}
   - component: {fileID: 5229798447148864237}
+  - component: {fileID: 827616762040352617}
   m_Layer: 0
   m_Name: DeleteButton
   m_TagString: Untagged
@@ -282,8 +283,8 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
-  m_Type: 0
+  m_Sprite: {fileID: 10905, guid: 0000000000000000f000000000000000, type: 0}
+  m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -313,7 +314,7 @@ MonoBehaviour:
     m_SelectOnRight: {fileID: 0}
   m_Transition: 1
   m_Colors:
-    m_NormalColor: {r: 0.75, g: 0.2, b: 0.2, a: 1}
+    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
     m_HighlightedColor: {r: 0.9, g: 0.3, b: 0.3, a: 1}
     m_PressedColor: {r: 0.55, g: 0.1, b: 0.1, a: 1}
     m_SelectedColor: {r: 0.75, g: 0.2, b: 0.2, a: 1}
@@ -336,6 +337,20 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &827616762040352617
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4543966691176761320}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6fe21ff22d915de4d9864bbdd8842224, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UIGradient
+  colorTop: {r: 0.7490196, g: 0.20000002, b: 0.20000002, a: 1}
+  colorBottom: {r: 0.4490565, g: 0, b: 0, a: 1}
 --- !u!1 &5467864291841340780
 GameObject:
   m_ObjectHideFlags: 0
@@ -622,6 +637,7 @@ GameObject:
   - component: {fileID: 5309528211367829913}
   - component: {fileID: 2801377076529926744}
   - component: {fileID: 7511005387807028589}
+  - component: {fileID: 2422773835880704234}
   m_Layer: 0
   m_Name: CloseButton
   m_TagString: Untagged
@@ -731,3 +747,17 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &2422773835880704234
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7479830186543769746}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6fe21ff22d915de4d9864bbdd8842224, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UIGradient
+  colorTop: {r: 0.6981132, g: 0.6981132, b: 0.6981132, a: 1}
+  colorBottom: {r: 0.06415099, g: 0.06415099, b: 0.06415099, a: 1}

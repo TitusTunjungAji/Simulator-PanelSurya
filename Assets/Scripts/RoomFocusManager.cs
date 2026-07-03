@@ -2,6 +2,9 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using UnityEngine.Assertions.Must;
+using UnityEngine.EventSystems;
+
 
 /// <summary>
 /// Mengatur tombol navigasi ruangan.
@@ -22,7 +25,7 @@ public class RoomFocusManager : MonoBehaviour
     [Header("UI References")]
     public Transform roomButtonContainer;   // Parent untuk tombol-tombol ruangan
     public GameObject roomButtonPrefab;     // Prefab tombol ruangan
-    public Button freeModeButton;           // Tombol Free Mode
+    public Image freeModeButton;           // Tombol Free Mode
     public TextMeshProUGUI freeModeText;    // Text tombol Free Mode
     public Button resetViewButton;          // Tombol Reset View (opsional)
 
@@ -101,6 +104,8 @@ public class RoomFocusManager : MonoBehaviour
 
         UpdateFreeModeUI();
         Debug.Log($"[Room] Free Mode: {(isFreeMode ? "AKTIF" : "NONAKTIF")}");
+
+        EventSystem.current.SetSelectedGameObject(null);
     }
 
     /// <summary>Paksa free mode OFF — dipanggil saat simulasi dimulai.</summary>
@@ -112,6 +117,15 @@ public class RoomFocusManager : MonoBehaviour
         UpdateFreeModeUI();
     }
 
+    /// <summary>Paksa free mode ON — dipanggil saat simulasi berjalan agar player bisa jalan bebas.</summary>
+    public void ForceEnterFreeMode()
+    {
+        isFreeMode = true;
+        if (orbitCamera != null)
+            orbitCamera.freeMode = true;
+        UpdateFreeModeUI();
+    }
+
     private void UpdateFreeModeUI()
     {
         if (freeModeText != null)
@@ -119,9 +133,8 @@ public class RoomFocusManager : MonoBehaviour
 
         if (freeModeButton != null)
         {
-            var colors = freeModeButton.colors;
-            colors.normalColor = isFreeMode ? new Color(0.2f, 0.7f, 0.3f, 1f) : new Color(0.3f, 0.3f, 0.3f, 1f);
-            freeModeButton.colors = colors;
+            freeModeButton.color = isFreeMode ? new Color(0.1355286f, 0.2025502f, 0.3056603f, 1f) : new Color(0.19f, 0.19f, 0.19f, 0.8313726f);
+            //freeModeText.color = isFreeMode ? new Color(1f, 1f, 1f, 1f) : new Color(0.1960784f, 0.1960784f, 0.1960784f, 1f);
         }
     }
 }

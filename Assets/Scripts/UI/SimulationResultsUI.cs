@@ -13,7 +13,7 @@ using SolarEdu;
 public class SimulationResultsUI : MonoBehaviour
 {
     private const string MainMenuSceneName = "Menu";
-    private const float ResultsDelaySeconds = 1f;
+    private const float ResultsDelaySeconds = 3f;
 
     [Header("Panel")]
     [Tooltip("Root panel hasil simulasi — di-hide saat awal, muncul saat simulasi selesai.")]
@@ -233,6 +233,7 @@ public class SimulationResultsUI : MonoBehaviour
     /// <summary>Muat scene menu utama.</summary>
     public void ExitToMenu()
     {
+        Time.timeScale = 1f;
         SceneManager.LoadScene(MainMenuSceneName);
     }
 

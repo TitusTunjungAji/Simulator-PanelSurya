@@ -25,7 +25,7 @@ public class FurnitureInstaller : MonoBehaviour
     [Tooltip("Durasi transisi kamera saat reset ke origin.")]
     [SerializeField] private float cameraTransitionDuration = 1.2f;
 
-    private const string LabelInstall = "Instal Alat Elektronik";
+    private const string LabelInstall = "Pasang Alat Elektronik";
     private const string LabelBack    = "Kembali";
 
     private OrbitCamera _orbitCamera;
@@ -37,12 +37,12 @@ public class FurnitureInstaller : MonoBehaviour
 
     private void Awake()
     {
-        if (Instance != null && Instance != this)
-        {
-            Destroy(gameObject);
-            return;
-        }
-        Instance = this;
+        //if (Instance != null && Instance != this)
+        //{
+        //    Destroy(gameObject);
+        //    return;
+        //}
+        //Instance = this;
     }
 
     private void Start()

@@ -97,7 +97,12 @@ public class UIPanelSlider : MonoBehaviour
 
         _isVisible = !_isVisible;
         UpdateButtonLabel();
-        UpdateDependentObjects();
+
+        if (_isVisible)
+        {
+            UpdateDependentObjects();
+        }
+
         StartCoroutine(SlideCoroutine(_isVisible ? _visiblePosition : _hiddenPosition));
     }
 
@@ -147,9 +152,9 @@ public class UIPanelSlider : MonoBehaviour
 
         _isVisible = true;
         UpdateButtonLabel();
-        UpdateDependentObjects();
         StopAllCoroutines();
         StartCoroutine(SlideCoroutine(_visiblePosition));
+        UpdateDependentObjects();
     }
 
     /// <summary>
@@ -164,7 +169,6 @@ public class UIPanelSlider : MonoBehaviour
 
         _isVisible = false;
         UpdateButtonLabel();
-        UpdateDependentObjects();
         StartCoroutine(SlideOutCoroutine(onComplete));
     }
 
@@ -186,7 +190,7 @@ public class UIPanelSlider : MonoBehaviour
             elapsed += Time.unscaledDeltaTime;
             float t = Mathf.Clamp01(elapsed / slideDuration);
 
-            // Smooth-step easing — same formula used in OrbitCamera.
+            // Smooth-step easing
             float eased = t * t * (3f - 2f * t);
             _rectTransform.anchoredPosition = Vector2.LerpUnclamped(startPosition, targetPosition, eased);
 
@@ -195,6 +199,12 @@ public class UIPanelSlider : MonoBehaviour
 
         _rectTransform.anchoredPosition = targetPosition;
         _isAnimating = false;
+
+        // Panggil SETELAH animasi selesai, KHUSUS saat panel baru saja disembunyikan
+        if (!_isVisible)
+        {
+            UpdateDependentObjects();
+        }
     }
 
     private void UpdateButtonLabel()

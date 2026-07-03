@@ -168,46 +168,49 @@ public class BatteryManager : MonoBehaviour
         // Akumulasi waktu simulasi (untuk grace period kecukupan daya)
         _simElapsedHours += deltaSimHours;
 
-        // 1. Isi pool dari output semua panel (Watt × jam simulasi ÷ 1000 → kWh)
-        EnergyPool += solarInput * deltaSimHours / 1000f;
+        // 1. Akumulasi Total Surya
         TotalSolarEnergyGenerated += solarInput * deltaSimHours / 1000f;
 
-        // 2. Battery mengambil dari pool hanya jika panel masih aktif menghasilkan daya.
-        //    Energi pool yang tidak terserap saat panel mati dianggap hilang —
-        //    secara fisik, energi surplus DC tidak bisa "ditunda" ke malam hari.
-        float chargeFromPool = 0f;
-        if (solarInput > 0f && CurrentCharge < maxCapacity)
-        {
-            float maxTakeThisFrame = maxChargeRate * deltaSimHours;
-            chargeFromPool = Mathf.Min(maxTakeThisFrame, EnergyPool);
-            EnergyPool = Mathf.Max(0f, EnergyPool - chargeFromPool);
-        }
-        else if (solarInput <= 0f)
-        {
-            // Panel mati (malam): buang sisa pool agar tidak terpakai di luar jam surya.
-            EnergyPool = 0f;
-        }
+        // 2. Hitung Beban Aktual (Watt)
+        float currentSimHour = _sunController != null ? _sunController.TimeOfDay : 0f;
+        float activeWatt = FurnitureManager.Instance != null ? FurnitureManager.Instance.GetActiveWattConsumed(currentSimHour) : 0f;
 
-        // 3. Drain furnitur langsung dari battery (Watt × jam simulasi ÷ 1000 → kWh)
-        float drainWh = 0f;
-        if (HasPower && FurnitureManager.Instance != null)
-        {
-            float currentSimHour = _sunController != null ? _sunController.TimeOfDay : 0f;
-            float activeWatt     = FurnitureManager.Instance.GetActiveWattConsumed(currentSimHour);
-            drainWh              = activeWatt * deltaSimHours / 1000f;
-        }
+        // Terapkan efisiensi Inverter ke beban (AC butuh tarikan DC lebih besar)
+        float actualDrainWatt = inverterEfficiency > 0f ? (activeWatt / inverterEfficiency) : activeWatt;
 
-        // Akumulasi total konsumsi energi furnitur
-        if (drainWh > 0f)
+        // Akumulasi Total Konsumsi UI
+        if (actualDrainWatt > 0f)
         {
-            TotalEnergyConsumed += drainWh;
+            TotalEnergyConsumed += (actualDrainWatt * deltaSimHours / 1000f);
             OnEnergyConsumedChanged?.Invoke(TotalEnergyConsumed);
         }
 
-        // 4. Update charge battery
-        float netDelta   = chargeFromPool - drainWh;
+        // 3. LOGIKA NET POWER (Persis seperti "Arus Net" di Excel)
+        float netWatt = solarInput - actualDrainWatt;
+        float netEnergy_kWh = netWatt * deltaSimHours / 1000f;
+
         float prevCharge = CurrentCharge;
-        CurrentCharge    = Mathf.Clamp(CurrentCharge + netDelta, 0f, maxCapacity);
+
+        // 4. Update Kondisi Baterai
+        if (netEnergy_kWh > 0f)
+        {
+            // SURPLUS: Ada sisa energi untuk mengecas baterai
+            float maxChargeThisFrame = maxChargeRate * deltaSimHours;
+            float rawChargeToAdd = Mathf.Min(netEnergy_kWh, maxChargeThisFrame);
+
+            // --- TERAPKAN EFISIENSI BATERAI DI SINI (Misal 0.92) ---
+            float actualChargeToAdd = rawChargeToAdd * 0.92f;
+
+            CurrentCharge = Mathf.Clamp(CurrentCharge + actualChargeToAdd, 0f, maxCapacity);
+            EnergyPool = CurrentCharge;
+        }
+        else if (netEnergy_kWh < 0f)
+        {
+            // DEFISIT (Awas): Surya < Beban. Ambil kekurangan energi dari baterai.
+            // netEnergy_kWh nilainya negatif, jadi tanda tambah (+) otomatis mengurangi.
+            CurrentCharge = Mathf.Clamp(CurrentCharge + netEnergy_kWh, 0f, maxCapacity);
+            EnergyPool = CurrentCharge;
+        }
 
         // Catat jika baterai pernah memiliki daya (untuk membedakan "belum terisi" vs "sudah habis")
         if (HasPower)
